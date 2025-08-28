@@ -163,7 +163,6 @@ export default {
       'has-response': hasRecordedResponse || isASubmittedForm,
     }"
   >
-<<<<<<< HEAD
     <div v-if="!isASubmittedForm" class="agent-message justify-between items-end w-full">
       <div class="flex gap-2 flex-shrink-0">
         <div class="avatar-wrap">
@@ -175,21 +174,6 @@ export default {
           />
         </div>
         <div class="message-wrap">
-=======
-    <div v-if="!isASubmittedForm" class="agent-message">
-      <div class="avatar-wrap">
-        <div class="user-thumbnail-box">
-          <Avatar
-            v-if="message.showAvatar || hasRecordedResponse"
-            :src="avatarUrl"
-            :size="24"
-            :name="agentName"
-            rounded-full
-          />
-        </div>
-      </div>
-      <div class="message-wrap">
->>>>>>> v4.5.0
         <div v-if="hasReplyTo" class="flex mt-2 mb-1 text-xs">
           <ReplyToChip :reply-to="replyTo" />
         </div>

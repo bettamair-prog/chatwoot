@@ -7,11 +7,7 @@ import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
 import Avatar from 'next/avatar/Avatar.vue';
 import MessagePreview from './MessagePreview.vue';
 import InboxName from '../InboxName.vue';
-<<<<<<< HEAD
 import MergedInboxName from '../MergedInboxName.vue';
-import inboxMixin from 'shared/mixins/inboxMixin';
-=======
->>>>>>> v4.5.0
 import ConversationContextMenu from './contextMenu/Index.vue';
 import TimeAgo from 'dashboard/components/ui/TimeAgo.vue';
 import CardLabels from './conversationCardComponents/CardLabels.vue';
@@ -19,95 +15,6 @@ import PriorityMark from './PriorityMark.vue';
 import SLACardLabel from './components/SLACardLabel.vue';
 import ContextMenu from 'dashboard/components/ui/ContextMenu.vue';
 
-<<<<<<< HEAD
-export default {
-  components: {
-    CardLabels,
-    InboxName,
-    MergedInboxName,
-    Thumbnail,
-    ConversationContextMenu,
-    TimeAgo,
-    MessagePreview,
-    PriorityMark,
-    SLACardLabel,
-    ContextMenu,
-  },
-  mixins: [inboxMixin],
-  props: {
-    activeLabel: {
-      type: String,
-      default: '',
-    },
-    chat: {
-      type: Object,
-      default: () => {},
-    },
-    hideInboxName: {
-      type: Boolean,
-      default: false,
-    },
-    hideThumbnail: {
-      type: Boolean,
-      default: false,
-    },
-    teamId: {
-      type: [String, Number],
-      default: 0,
-    },
-    foldersId: {
-      type: [String, Number],
-      default: 0,
-    },
-    showAssignee: {
-      type: Boolean,
-      default: false,
-    },
-    conversationType: {
-      type: String,
-      default: '',
-    },
-    selected: {
-      type: Boolean,
-      default: false,
-    },
-    enableContextMenu: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  emits: [
-    'contextMenuToggle',
-    'assignAgent',
-    'assignLabel',
-    'assignTeam',
-    'markAsUnread',
-    'markAsRead',
-    'assignPriority',
-    'updateConversationStatus',
-    'deleteConversation',
-  ],
-  data() {
-    return {
-      hovered: false,
-      showContextMenu: false,
-      contextMenu: {
-        x: null,
-        y: null,
-      },
-    };
-  },
-  computed: {
-    ...mapGetters({
-      currentChat: 'getSelectedChat',
-      inboxesList: 'inboxes/getInboxes',
-      activeInbox: 'getSelectedInbox',
-      accountId: 'getCurrentAccountId',
-    }),
-    chatMetadata() {
-      return this.chat.meta || {};
-    },
-=======
 const props = defineProps({
   activeLabel: { type: String, default: '' },
   chat: { type: Object, default: () => ({}) },
@@ -122,7 +29,6 @@ const props = defineProps({
   enableContextMenu: { type: Boolean, default: false },
   allowedContextMenuOptions: { type: Array, default: () => [] },
 });
->>>>>>> v4.5.0
 
 const emit = defineEmits([
   'contextMenuToggle',
@@ -165,55 +71,25 @@ const currentContact = computed(() => {
     : {};
 });
 
-<<<<<<< HEAD
-    showInboxName() {
-      return (
-        !this.hideInboxName &&
-        this.isInboxNameVisible &&
-        this.inboxesList.length > 1
-      );
-    },
-    inboxName() {
-      const stateInbox = this.inbox;
-      return stateInbox.name || '';
-    },
-    isMergedConversation() {
-      return this.chat?.meta?.is_merged || false;
-    },
-    mergedInboxNames() {
-      if (this.isMergedConversation && this.chat?.meta?.all_channels) {
-  // Display channel names without commas
-  return this.chat.meta.all_channels.map(channel => channel.name).join(' ');
-      }
-      return this.inboxName;
-    },
-    hasSlaPolicyId() {
-      return this.chat?.sla_policy_id;
-    },
-  },
-  methods: {
-    onCardClick(e) {
-      const { activeInbox, chat } = this;
-      const path = frontendURL(
-        conversationUrl({
-          accountId: this.accountId,
-          activeInbox,
-          id: chat.id,
-          label: this.activeLabel,
-          teamId: this.teamId,
-          foldersId: this.foldersId,
-          conversationType: this.conversationType,
-        })
-      );
-=======
 const isActiveChat = computed(() => {
   return currentChat.value.id === props.chat.id;
 });
->>>>>>> v4.5.0
 
 const unreadCount = computed(() => props.chat.unread_count);
 
 const hasUnread = computed(() => unreadCount.value > 0);
+
+const isMergedConversation = computed(() => {
+  return props.chat?.meta?.is_merged || false;
+});
+
+const mergedInboxNames = computed(() => {
+  if (isMergedConversation.value && props.chat?.meta?.all_channels) {
+    // Display channel names without commas
+    return props.chat.meta.all_channels.map(channel => channel.name).join(' ');
+  }
+  return '';
+});
 
 const isInboxNameVisible = computed(() => !activeInbox.value);
 
@@ -413,18 +289,6 @@ const deleteConversation = () => {
     <div
       class="px-0 py-3 border-b group-hover:border-transparent flex-1 border-n-slate-3 min-w-0"
     >
-<<<<<<< HEAD
-      <div class="flex justify-between conversation-card--meta">
-        <MergedInboxName 
-          v-if="showInboxName && isMergedConversation" 
-          :channels="chat.meta.all_channels || []" 
-        />
-        <InboxName 
-          v-else-if="showInboxName" 
-          :inbox="inbox" 
-        />
-        <div class="flex gap-2 ml-2 rtl:mr-2 rtl:ml-0">
-=======
       <div
         v-if="showMetaSection"
         class="flex items-center min-w-0 gap-1"
@@ -433,14 +297,22 @@ const deleteConversation = () => {
           'mx-2': compact,
         }"
       >
-        <InboxName v-if="showInboxName" :inbox="inbox" class="flex-1 min-w-0" />
+        <MergedInboxName 
+          v-if="showInboxName && isMergedConversation" 
+          :channels="chat.meta.all_channels || []" 
+          class="flex-1 min-w-0"
+        />
+        <InboxName 
+          v-else-if="showInboxName" 
+          :inbox="inbox" 
+          class="flex-1 min-w-0" 
+        />
         <div
           class="flex items-center gap-2 flex-shrink-0"
           :class="{
             'flex-1 justify-between': !showInboxName,
           }"
         >
->>>>>>> v4.5.0
           <span
             v-if="showAssignee && assignee.name"
             class="text-n-slate-11 text-xs font-medium leading-3 py-0.5 px-0 inline-flex items-center truncate"
