@@ -1,5 +1,9 @@
 <script setup>
+<<<<<<< HEAD
 import { computed } from 'vue';
+=======
+import { toRef } from 'vue';
+>>>>>>> v4.5.0
 import { useChannelIcon } from './provider';
 import Icon from 'next/icon/Icon.vue';
 
@@ -14,6 +18,7 @@ const props = defineProps({
   },
 });
 
+<<<<<<< HEAD
 const channelIcon = useChannelIcon(props.inbox);
 
 const customIconUrl = computed(() => {
@@ -27,6 +32,9 @@ const customIconUrl = computed(() => {
     return null;
   }
 });
+=======
+const channelIcon = useChannelIcon(toRef(props, 'inbox'));
+>>>>>>> v4.5.0
 </script>
 
 <template>
