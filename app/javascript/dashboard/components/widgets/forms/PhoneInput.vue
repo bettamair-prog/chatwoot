@@ -12,6 +12,15 @@ export default {
       type: [String, Number],
       default: '',
     },
+    // Optional overrides to set a default country/dial code instead of timezone/IP-based detection
+    defaultCountryId: {
+      type: String,
+      default: '',
+    },
+    defaultDialCode: {
+      type: String,
+      default: '',
+    },
     placeholder: {
       type: String,
       default: '',
@@ -35,8 +44,8 @@ export default {
       selectedIndex: -1,
       showDropdown: false,
       searchCountry: '',
-      activeCountryCode: getActiveCountryCode(),
-      activeDialCode: getActiveDialCode(),
+  activeCountryCode: this.defaultCountryId || getActiveCountryCode(),
+  activeDialCode: this.defaultDialCode || getActiveDialCode(),
       phoneNumber: this.modelValue,
     };
   },

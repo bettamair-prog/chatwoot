@@ -56,6 +56,116 @@ openai:
       },
     ]
   visible_properties: ['api_key', 'label_suggestion']
+langflow:
+  id: langflow
+  logo: langflow.png
+  i18n_key: langflow
+  hook_type: account
+  allow_multiple_hooks: true
+  settings_json_schema:
+    type: object
+    properties:
+      api_key:
+        type: string
+      base_url:
+        type: string
+      flow_id:
+        type: string
+      flow_type:
+        type: string
+        enum:
+          - translate_russian_to_spanish
+          - voice_to_text
+          - translate_spanish_to_russian
+      endpoint_name:
+        type: string
+      endpoint_url:
+        type: string
+      endpoint_type:
+        type: string
+        enum:
+          - translate_russian_to_spanish
+          - voice_to_text
+          - translate_spanish_to_russian
+      component_id:
+        type: string
+      enabled:
+        type: boolean
+      auto_translate_enabled:
+        type: boolean
+      auto_translate_default_language:
+        type: string
+      auto_translate_max_concurrent_requests:
+        type: integer
+        minimum: 1
+        maximum: 10
+    required:
+      - api_key
+    additionalProperties: false
+  settings_form_schema:
+    - label: API Key
+      type: text
+      name: api_key
+      validation: required
+      help: Your Langflow API key
+    - label: Base URL
+      type: text
+      name: base_url
+      validation: required
+      help: Langflow instance URL (e.g., https://api.langflow.org)
+    - label: Flow ID
+      type: text
+      name: flow_id
+      validation: required
+      help: The ID of your Langflow flow
+    - label: Flow Type
+      type: select
+      name: flow_type
+      validation: required
+      options:
+        - label: Translate Russian → Spanish
+          value: translate_russian_to_spanish
+        - label: Voice to Text
+          value: voice_to_text
+        - label: Translate Spanish → Russian
+          value: translate_spanish_to_russian
+    - label: Enabled
+      type: checkbox
+      name: enabled
+      validation: ""
+      help: Enable this flow integration
+    - label: Auto Translate Enabled
+      type: checkbox
+      name: auto_translate_enabled
+      validation: ""
+      help: Automatically translate incoming messages in conversations with auto-translate enabled
+    - label: Auto Translate Default Language
+      type: select
+      name: auto_translate_default_language
+      validation: ""
+      options:
+        - label: Russian (ru)
+          value: ru
+        - label: English (en)
+          value: en
+        - label: Spanish (es)
+          value: es
+        - label: French (fr)
+          value: fr
+        - label: German (de)
+          value: de
+      help: Default target language for auto translation
+    - label: Max Concurrent Translation Requests
+      type: number
+      name: auto_translate_max_concurrent_requests
+      validation: ""
+      help: Maximum number of translation requests to process simultaneously (1-10)
+  visible_properties:
+    - flow_type
+    - enabled
+    - auto_translate_enabled
+    - auto_translate_default_language
+    - auto_translate_max_concurrent_requests
 linear:
   id: linear
   logo: linear.png

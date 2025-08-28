@@ -90,11 +90,19 @@ class ConversationApi extends ApiClient {
   }
 
   mute(conversationId) {
+    console.log('🔇 ConversationApi.mute called:', { conversationId });
+    console.log('🔇 ConversationApi.mute URL:', `${this.url}/${conversationId}/mute`);
     return axios.post(`${this.url}/${conversationId}/mute`);
   }
 
   unmute(conversationId) {
     return axios.post(`${this.url}/${conversationId}/unmute`);
+  }
+
+  toggleAutoTranslate({ conversationId, autoTranslateEnabled }) {
+    return axios.post(`${this.url}/${conversationId}/toggle_auto_translate`, {
+      auto_translate_enabled: autoTranslateEnabled,
+    });
   }
 
   meta({ inboxId, status, assigneeType, labels, teamId, conversationType }) {
@@ -140,6 +148,29 @@ class ConversationApi extends ApiClient {
 
   delete(conversationId) {
     return axios.delete(`${this.url}/${conversationId}`);
+  }
+
+  setPreferredInbox(conversationId, preferredInboxId) {
+    console.log('🌐 ConversationApi.setPreferredInbox called:', { conversationId, preferredInboxId });
+    const url = `${this.url}/${conversationId}/set_preferred_inbox`;
+    const data = { preferred_inbox_id: preferredInboxId };
+    console.log('🌐 ConversationApi.setPreferredInbox URL:', url);
+    console.log('🌐 ConversationApi.setPreferredInbox data:', data);
+    
+    return axios.patch(url, data)
+      .then(response => {
+        console.log('🌐 ConversationApi.setPreferredInbox SUCCESS:', response);
+        console.log('🌐 ConversationApi.setPreferredInbox response.data:', response.data);
+        console.log('🌐 ConversationApi.setPreferredInbox response.status:', response.status);
+        return response;
+      })
+      .catch(error => {
+        console.error('🌐 ConversationApi.setPreferredInbox ERROR:', error);
+        console.error('🌐 ConversationApi.setPreferredInbox error.response:', error.response);
+        console.error('🌐 ConversationApi.setPreferredInbox error.response.status:', error.response?.status);
+        console.error('🌐 ConversationApi.setPreferredInbox error.response.data:', error.response?.data);
+        throw error;
+      });
   }
 }
 

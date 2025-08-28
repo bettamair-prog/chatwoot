@@ -111,6 +111,7 @@ if resource.api?
 end
 
 json.provider resource.channel.try(:provider)
+json.additional_attributes resource.channel.try(:additional_attributes)
 
 ### WhatsApp Channel
 if resource.whatsapp?

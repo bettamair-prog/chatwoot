@@ -13,6 +13,8 @@ class HookJob < MutexApplicationJob
       process_dialogflow_integration(hook, event_name, event_data)
     when 'google_translate'
       google_translate_integration(hook, event_name, event_data)
+    when 'langflow'
+      process_langflow_integration(hook, event_name, event_data)
     when 'leadsquared'
       process_leadsquared_integration_with_lock(hook, event_name, event_data)
     end
@@ -44,6 +46,28 @@ class HookJob < MutexApplicationJob
 
     message = event_data[:message]
     Integrations::GoogleTranslate::DetectLanguageService.new(hook: hook, message: message).perform
+  end
+
+  def process_langflow_integration(hook, event_name, event_data)
+    return unless ['message.created'].include?(event_name)
+
+    message = event_data[:message]
+    
+    # Process ALL messages (both incoming and outgoing) for translation
+    # Skip only if message is private (internal notes)
+    return if message.private?
+    
+    # ONLY translate if conversation has auto_translate enabled
+    return unless message.conversation.auto_translate_enabled?
+    
+    # Check if auto-translate is enabled for this endpoint type
+    return unless hook.settings&.[]('auto_translate_enabled') == true
+    return unless hook.settings&.[]('endpoint_type') == 'translate_spanish_to_russian'
+    
+    Rails.logger.info "🔄 [AUTO_TRANSLATE] Processing message #{message.id} (#{message.message_type}) for auto-translation"
+    
+    # Use LangflowAutoTranslateJob for async processing
+    LangflowAutoTranslateJob.perform_later(message, hook)
   end
 
   def process_leadsquared_integration_with_lock(hook, event_name, event_data)

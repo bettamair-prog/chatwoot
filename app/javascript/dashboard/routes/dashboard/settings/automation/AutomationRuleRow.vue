@@ -17,7 +17,7 @@ const emit = defineEmits(['toggle', 'edit', 'delete', 'clone']);
 
 const readableDate = date => messageStamp(new Date(date), 'LLL d, yyyy');
 const readableDateWithTime = date =>
-  messageStamp(new Date(date), 'LLL d, yyyy hh:mm a');
+  messageStamp(new Date(date), 'LLL d, yyyy HH:mm:ss');
 
 const toggle = () => {
   const { id, name, active } = props.automation;

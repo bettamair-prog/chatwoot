@@ -242,13 +242,26 @@ export default {
 
       return { incoming, outgoing };
     },
+    shouldMergeContactConversations() {
+      // Проверяем, является ли разговор объединенным
+      console.log('🔍 shouldMergeContactConversations check:', {
+        currentChat: this.currentChat,
+        meta: this.currentChat?.meta,
+        isMerged: this.currentChat?.meta?.is_merged
+      });
+      
+      const shouldMerge = this.currentChat?.meta?.is_merged || false;
+      console.log('🎯 shouldMergeContactConversations result:', shouldMerge);
+      return shouldMerge;
+    },
   },
 
   watch: {
-    currentChat(newChat, oldChat) {
+    async currentChat(newChat, oldChat) {
       if (newChat.id === oldChat.id) {
         return;
       }
+      
       this.fetchAllAttachmentsFromCurrentChat();
       this.fetchSuggestions();
       this.messageSentSinceOpened = false;
@@ -392,6 +405,9 @@ export default {
     },
 
     async fetchPreviousMessages(scrollTop = 0) {
+      console.log('🔍 fetchPreviousMessages called with scrollTop:', scrollTop);
+      console.log('🔍 shouldMergeContactConversations:', this.shouldMergeContactConversations);
+      
       this.setScrollParams();
       const shouldLoadMoreMessages =
         this.currentChat.dataFetched === true &&
@@ -408,6 +424,7 @@ export default {
           await this.$store.dispatch('fetchPreviousMessages', {
             conversationId: this.currentChat.id,
             before: this.currentChat.messages[0].id,
+            mergeContactConversations: this.shouldMergeContactConversations,
           });
           const heightDifference =
             this.conversationPanel.scrollHeight - this.heightBeforeLoad;
@@ -476,18 +493,7 @@ export default {
           </li>
         </transition>
       </template>
-      <template #unreadBadge>
-        <li
-          v-show="unreadMessageCount != 0"
-          class="list-none flex justify-center items-center"
-        >
-          <span
-            class="shadow-lg rounded-full bg-n-brand text-white text-xs font-medium my-2.5 mx-auto px-2.5 py-1.5"
-          >
-            {{ unreadMessageLabel }}
-          </span>
-        </li>
-      </template>
+      
       <template #after>
         <ConversationLabelSuggestion
           v-if="shouldShowLabelSuggestions"

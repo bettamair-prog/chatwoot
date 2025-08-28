@@ -41,7 +41,7 @@ export default {
       email: '',
       name: '',
       phoneNumber: '',
-      activeDialCode: '',
+  activeDialCode: '',
       avatarFile: null,
       avatarUrl: '',
       country: {
@@ -138,6 +138,9 @@ export default {
       ) {
         const dialCode = this.parsePhoneNumber.countryCallingCode;
         this.activeDialCode = `+${dialCode}`;
+      } else if (!this.activeDialCode) {
+        // Default to Spain if nothing set
+        this.activeDialCode = '+34';
       }
     },
     setContactObject() {
@@ -337,19 +340,16 @@ export default {
             :value="phoneNumber"
             :error="isPhoneNumberNotValid"
             :placeholder="$t('CONTACT_FORM.FORM.PHONE_NUMBER.PLACEHOLDER')"
+            default-country-id="ES"
+            default-dial-code="+34"
             @blur="v$.phoneNumber.$touch"
             @set-code="setPhoneCode"
           />
-          <span v-if="isPhoneNumberNotValid" class="message">
+              <span v-if="isPhoneNumberNotValid" class="message">
             {{ phoneNumberError }}
           </span>
         </label>
-        <div
-          v-if="isPhoneNumberNotValid || !phoneNumber"
-          class="relative mx-0 mt-0 mb-2.5 p-2 rounded-md text-sm border border-solid border-n-amber-5 text-n-amber-12 bg-n-amber-3"
-        >
-          {{ $t('CONTACT_FORM.FORM.PHONE_NUMBER.HELP') }}
-        </div>
+        
       </div>
     </div>
     <woot-input
@@ -386,25 +386,7 @@ export default {
       :placeholder="$t('CONTACT_FORM.FORM.CITY.PLACEHOLDER')"
     />
 
-    <div class="w-full">
-      <label>{{ $t('CONTACTS_PAGE.LIST.TABLE_HEADER.SOCIAL_PROFILES') }}</label>
-      <div
-        v-for="socialProfile in socialProfileKeys"
-        :key="socialProfile.key"
-        class="flex items-stretch w-full mb-4"
-      >
-        <span
-          class="flex items-center h-10 px-2 text-sm border-solid border-y ltr:border-l rtl:border-r ltr:rounded-l-md rtl:rounded-r-md bg-n-solid-3 text-n-slate-11 border-n-weak"
-        >
-          {{ socialProfile.prefixURL }}
-        </span>
-        <input
-          v-model="socialProfileUserNames[socialProfile.key]"
-          class="input-group-field ltr:!rounded-l-none rtl:!rounded-r-none !mb-0"
-          type="text"
-        />
-      </div>
-    </div>
+    
     <div class="flex flex-row justify-start w-full gap-2 px-0 py-2">
       <NextButton
         type="submit"

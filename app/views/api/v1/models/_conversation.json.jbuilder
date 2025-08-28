@@ -2,7 +2,7 @@
 
 json.id conversation.display_id
 json.uuid conversation.uuid
-json.created_at conversation.created_at.to_i
+json.created_at prefer_external_time(conversation.additional_attributes['external_created_at'], conversation.created_at).to_i
 json.contact do
   json.id conversation.contact.id
   json.name conversation.contact.name

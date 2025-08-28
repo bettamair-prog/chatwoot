@@ -161,6 +161,11 @@ const getters = {
   getCopilotAssistant: _state => {
     return _state.copilotAssistant;
   },
+
+  getConversationAutoTranslateStatus: _state => conversationId => {
+    const conversation = _state.allConversations.find(c => c.id === conversationId);
+    return conversation?.additional_attributes?.auto_translate_enabled === true;
+  },
 };
 
 export default getters;

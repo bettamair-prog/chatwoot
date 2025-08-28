@@ -70,12 +70,18 @@ export default {
     },
     // Display a AI CTA button for admins if the AI integration has not been added yet and the AI assistance modal has not been dismissed.
     shouldShowAIAssistCTAButtonForAdmin() {
+      // Previously gated by isAChatwootInstance; relax this so admins on self-hosted instances
+      // still see the AI CTA button when the integration isn’t configured.
       return (
         this.isAdmin &&
         !this.isAIIntegrationEnabled &&
-        !this.isAICTAModalDismissed &&
-        this.isAChatwootInstance
+        !this.isAICTAModalDismissed
       );
+    },
+    // If admin dismissed the CTA but integration isn't enabled yet, still show a minimal
+    // button that opens the configuration CTA so the entry point doesn't disappear.
+    shouldShowAdminFallbackConfigButton() {
+      return this.isAdmin && !this.isAIIntegrationEnabled && this.isAICTAModalDismissed;
     },
     // Display a AI CTA button for agents and other admins who have not yet opened the AI assistance modal.
     shouldShowAIAssistCTAButton() {
@@ -152,6 +158,19 @@ export default {
     </div>
     <div v-else-if="shouldShowAIAssistCTAButtonForAdmin" class="relative">
       <AIAssistanceCTAButton @click="openAICta" />
+      <woot-modal v-model:show="showAICtaModal" :on-close="hideAICtaModal">
+        <AICTAModal @close="hideAICtaModal" />
+      </woot-modal>
+    </div>
+    <div v-else-if="shouldShowAdminFallbackConfigButton" class="relative">
+      <NextButton
+        v-tooltip.top-end="$t('INTEGRATION_SETTINGS.OPEN_AI.AI_ASSIST')"
+        icon="i-ph-magic-wand"
+        slate
+        faded
+        sm
+        @click="openAICta"
+      />
       <woot-modal v-model:show="showAICtaModal" :on-close="hideAICtaModal">
         <AICTAModal @close="hideAICtaModal" />
       </woot-modal>

@@ -72,9 +72,28 @@ export const mutations = {
   },
 
   [types.SET_PREVIOUS_CONVERSATIONS](_state, { id, data }) {
+    if (!data.length) return;
+    const [chat] = _state.allConversations.filter(c => c.id === id);
+    if (!chat) return;
+    if (!Array.isArray(chat.messages)) {
+      chat.messages = [];
+    }
+    chat.messages.unshift(...data);
+  },
+  [types.SET_MERGED_PREVIOUS_CONVERSATIONS](_state, { id, data }) {
     if (data.length) {
       const [chat] = _state.allConversations.filter(c => c.id === id);
-      chat.messages.unshift(...data);
+      if (!chat) return;
+      
+      // Объединяем новые сообщения с существующими и убираем дубликаты
+      const existingIds = new Set(chat.messages.map(msg => msg.id));
+      const newMessages = data.filter(msg => !existingIds.has(msg.id));
+      
+      // Добавляем новые сообщения и сортируем по created_at
+      const allMessages = [...newMessages, ...chat.messages];
+      chat.messages = allMessages.sort((a, b) => 
+        new Date(a.created_at) - new Date(b.created_at)
+      );
     }
   },
   [types.SET_ALL_ATTACHMENTS](_state, { id, data }) {
@@ -187,7 +206,30 @@ export const mutations = {
 
     const pendingMessageIndex = findPendingMessageIndex(chat, message);
     if (pendingMessageIndex !== -1) {
-      chat.messages[pendingMessageIndex] = message;
+      const existing = chat.messages[pendingMessageIndex] || {};
+      // Choose the highest precedence status to avoid regressions due to out-of-order events
+      const rank = {
+        [MESSAGE_STATUS.PROGRESS]: 0,
+        [MESSAGE_STATUS.SENT]: 1,
+        [MESSAGE_STATUS.DELIVERED]: 2,
+        [MESSAGE_STATUS.READ]: 3,
+        [MESSAGE_STATUS.FAILED]: 4,
+      };
+      const existingStatus = existing.status;
+      const incomingStatus = message.status;
+      let finalStatus = incomingStatus || existingStatus;
+      if (existingStatus && incomingStatus) {
+        finalStatus =
+          (rank[incomingStatus] ?? -1) >= (rank[existingStatus] ?? -1)
+            ? incomingStatus
+            : existingStatus;
+      }
+
+      chat.messages[pendingMessageIndex] = {
+        ...existing,
+        ...message,
+        status: finalStatus,
+      };
     } else {
       chat.messages.push(message);
       chat.timestamp = message.created_at;
@@ -197,6 +239,32 @@ export const mutations = {
         emitter.emit(BUS_EVENTS.FETCH_LABEL_SUGGESTIONS);
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
       }
+    }
+  },
+
+  [types.UPDATE_MESSAGE_TRANSLATIONS](_state, { conversationId, messageId, translations }) {
+    const conversation = _state.allConversations.find(c => c.id === conversationId);
+    if (!conversation) return;
+    const msg = (conversation.messages || []).find(m => m.id === messageId);
+    if (!msg) return;
+    const existingTranslations = msg.translations || {};
+    const merged = { ...existingTranslations, ...translations };
+    msg.translations = merged;
+  // Mirror into content_attributes for existing UI that reads from there
+  msg.content_attributes = msg.content_attributes || {};
+  const caTranslations = msg.content_attributes.translations || {};
+  msg.content_attributes.translations = { ...caTranslations, ...translations };
+  },
+
+  [types.SET_CONVERSATION_AUTO_TRANSLATE](_state, { conversationId, autoTranslateEnabled }) {
+    const conversation = _state.allConversations.find(c => c.id === conversationId);
+    if (conversation) {
+      // Ensure additional_attributes exists
+      if (!conversation.additional_attributes) {
+        conversation.additional_attributes = {};
+      }
+      // Update the correct field that the getter is looking for
+      conversation.additional_attributes.auto_translate_enabled = autoTranslateEnabled;
     }
   },
 
@@ -280,6 +348,18 @@ export const mutations = {
     const [chat] = _state.allConversations.filter(c => c.id === conversationId);
     if (chat) {
       chat.can_reply = canReply;
+    }
+  },
+
+  [types.SET_CONVERSATION_AUTO_TRANSLATE](_state, { conversationId, autoTranslateEnabled }) {
+    const [chat] = _state.allConversations.filter(c => c.id === conversationId);
+    if (chat) {
+      // Ensure additional_attributes exists
+      if (!chat.additional_attributes) {
+        chat.additional_attributes = {};
+      }
+      // Update the correct field that the getter is looking for
+      chat.additional_attributes.auto_translate_enabled = autoTranslateEnabled;
     }
   },
 

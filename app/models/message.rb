@@ -62,6 +62,8 @@ class Message < ApplicationRecord
 
   before_validation :ensure_content_type
   before_validation :prevent_message_flooding
+  # Ensure content_attributes is always a Hash (never a raw JSON string)
+  before_validation :coerce_content_attributes_hash
   before_save :ensure_processed_message_content
   before_save :ensure_in_reply_to
 
@@ -136,14 +138,43 @@ class Message < ApplicationRecord
   end
 
   def push_event_data
+    # Use external_created_at from content_attributes if available, otherwise use created_at
+    effective_created_at = created_at
+    if content_attributes.is_a?(Hash) && content_attributes['external_created_at'].present?
+      raw_time = content_attributes['external_created_at']
+      begin
+        parsed = Time.parse(raw_time.to_s)
+        # Don't allow future timestamps (cap at now)
+        parsed = [parsed, Time.current].min
+        effective_created_at = parsed
+      rescue ArgumentError, TypeError => e
+        Rails.logger.warn("[Message] Invalid external_created_at '#{raw_time}' for message #{id}: #{e.class}: #{e.message}")
+      end
+    end
+
     data = attributes.symbolize_keys.merge(
-      created_at: created_at.to_i,
+      created_at: effective_created_at.to_i,
       message_type: message_type_before_type_cast,
       conversation_id: conversation.display_id,
       conversation: conversation_push_event_data
     )
+    data[:translations] = translations if translations.present?
     data[:echo_id] = echo_id if echo_id.present?
     data[:attachments] = attachments.map(&:push_event_data) if attachments.present?
+    
+    # Добавляем данные об инбоксе для отображения иконок в разделителях
+    if inbox.present?
+      data[:inbox] = {
+        id: inbox.id,
+        name: inbox.name,
+        channel_type: inbox.channel_type
+      }
+      # Добавляем api_medium для API каналов
+      if inbox.channel_type == 'Channel::Api'
+        data[:inbox][:api_medium] = inbox.channel.api_medium
+      end
+    end
+    
     merge_sender_attributes(data)
   end
 
@@ -169,6 +200,7 @@ class Message < ApplicationRecord
       content_attributes: content_attributes,
       content_type: content_type,
       content: outgoing_content,
+  translations: translations,
       conversation: conversation.webhook_data,
       created_at: created_at,
       id: id,
@@ -224,6 +256,24 @@ class Message < ApplicationRecord
 
   private
 
+  # Some clients send content_attributes as a JSON string (e.g., "{}").
+  # Coerce it into a Hash early so downstream code can safely call dig/[] on it.
+  def coerce_content_attributes_hash
+    raw = self[:content_attributes]
+    case raw
+    when String
+      begin
+        parsed = JSON.parse(raw) rescue {}
+        self[:content_attributes] = parsed.is_a?(Hash) ? parsed : {}
+      rescue JSON::ParserError
+        self[:content_attributes] = {}
+      end
+    when NilClass
+      self[:content_attributes] = {}
+    # when it's already a Hash, do nothing
+    end
+  end
+
   def prevent_message_flooding
     # Added this to cover the validation specs in messages
     # We can revisit and see if we can remove this later
@@ -237,8 +287,10 @@ class Message < ApplicationRecord
   end
 
   def ensure_processed_message_content
-    text_content_quoted = content_attributes.dig(:email, :text_content, :quoted)
-    html_content_quoted = content_attributes.dig(:email, :html_content, :quoted)
+    # Work with a Hash with indifferent access to support both string/symbol keys
+    ca = (content_attributes.is_a?(Hash) ? content_attributes : {}).with_indifferent_access
+    text_content_quoted = ca.dig(:email, :text_content, :quoted)
+    html_content_quoted = ca.dig(:email, :html_content, :quoted)
 
     message_content = text_content_quoted || html_content_quoted || content
     self.processed_message_content = message_content&.truncate(150_000)
@@ -269,6 +321,7 @@ class Message < ApplicationRecord
     send_reply
     execute_message_template_hooks
     update_contact_activity
+    schedule_auto_translation
   end
 
   def update_contact_activity
@@ -296,6 +349,13 @@ class Message < ApplicationRecord
   end
 
   def dispatch_create_events
+    # Guard against accidental double invocation (defensive, should normally run once)
+    if defined?(@_create_events_dispatched) && @_create_events_dispatched
+      Rails.logger.warn("[Message] dispatch_create_events skipped duplicate for message #{id}")
+      return
+    end
+    @_create_events_dispatched = true
+    Rails.logger.info("[Message] dispatch_create_events firing MESSAGE_CREATED for message #{id} echo_id=#{echo_id}")
     Rails.configuration.dispatcher.dispatch(MESSAGE_CREATED, Time.zone.now, message: self, performed_by: Current.executed_by)
 
     if valid_first_reply?
@@ -310,6 +370,9 @@ class Message < ApplicationRecord
     # ref: https://github.com/rails/rails/issues/44500
     # we want to skip the update event if the message is not updated
     return if previous_changes.blank?
+    
+    # Skip update events for translation-only updates to avoid triggering webhooks/endpoints
+    return if @skip_update_events
 
     send_update_event
   end
@@ -396,9 +459,50 @@ class Message < ApplicationRecord
   end
 
   def set_conversation_activity
+    # Use external_created_at from content_attributes if available, otherwise use created_at (with safety checks)
+    effective_created_at = created_at
+    if content_attributes.is_a?(Hash) && content_attributes['external_created_at'].present?
+      raw_time = content_attributes['external_created_at']
+      begin
+        parsed = Time.parse(raw_time.to_s)
+        parsed = [parsed, Time.current].min # avoid future timestamps
+        effective_created_at = parsed
+      rescue ArgumentError, TypeError => e
+        Rails.logger.warn("[Message] Invalid external_created_at in set_conversation_activity '#{raw_time}' for message #{id}: #{e.class}: #{e.message}")
+      end
+    end
     # rubocop:disable Rails/SkipsModelValidations
-    conversation.update_columns(last_activity_at: created_at)
+    conversation.update_columns(last_activity_at: effective_created_at)
     # rubocop:enable Rails/SkipsModelValidations
+  end
+
+  def schedule_auto_translation
+    Rails.logger.info "[Message] schedule_auto_translation called for message #{id}"
+    
+    # Don't translate private messages or activity messages
+    if private? || activity?
+      Rails.logger.info "[Message] Skipping translation - private or activity message"
+      return
+    end
+
+    # Respect conversation-level toggle. If auto-translate is OFF, do nothing.
+    unless conversation.auto_translate_enabled?
+      Rails.logger.info "[Message] Skipping translation - conversation.auto_translate_enabled? = false"
+      return
+    end
+    
+    # Find the Langflow hook for auto-translation
+    hook = conversation.account.hooks.where(app_id: 'langflow')
+                                   .where("settings->>'auto_translate_enabled' = 'true'")
+                                   .first
+    
+    if hook
+      target_language = conversation.auto_translate_language
+      Rails.logger.info "[Message] Scheduling LangflowAutoTranslateJob for message #{id}, target language: #{target_language}"
+      LangflowAutoTranslateJob.perform_later(self, hook)
+    else
+      Rails.logger.warn "[Message] No Langflow hook with auto-translate enabled found for account #{conversation.account_id}"
+    end
   end
 end
 

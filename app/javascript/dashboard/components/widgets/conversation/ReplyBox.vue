@@ -43,6 +43,7 @@ import {
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { emitter } from 'shared/helpers/mitt';
+import ChannelSelector from './ChannelSelector.vue';
 const EmojiInput = defineAsyncComponent(
   () => import('shared/components/emoji/EmojiInput.vue')
 );
@@ -54,6 +55,7 @@ export default {
     AudioRecorder,
     Banner,
     CannedResponse,
+    ChannelSelector,
     EmojiInput,
     MessageSignatureMissingAlert,
     ReplyBottomPanel,
@@ -118,6 +120,14 @@ export default {
       newConversationModalActive: false,
       showArticleSearchPopover: false,
       hasRecordedAudio: false,
+      // Whisper recording state
+      isWhisperRecording: false,
+      isWhisperProcessing: false, // New state for showing spinner
+      whisperRecordingAudioState: '',
+      whisperRecordingAudioDurationText: '',
+      showWhisperRecorderEditor: false,
+  // Local override for preferred inbox to reflect immediately in UI/payload
+  preferredInboxIdOverride: null,
     };
   },
   computed: {
@@ -303,6 +313,13 @@ export default {
     showAudioRecorderEditor() {
       return this.showAudioRecorder && this.isRecordingAudio;
     },
+    // Whisper computed properties
+    showWhisperRecorder() {
+      return !this.isOnPrivateNote && this.showFileUpload;
+    },
+    showWhisperRecorderEditor() {
+      return this.showWhisperRecorder && this.isWhisperRecording;
+    },
     isOnPrivateNote() {
       return this.replyType === REPLY_EDITOR_MODES.NOTE;
     },
@@ -319,6 +336,28 @@ export default {
         return true;
       }
       return !this.message.trim().replace(/\n/g, '').length;
+    },
+    hasCyrillicLetters() {
+      // Detect Cyrillic letters in the composed message (ignoring formatting)
+      try {
+        const plain = extractTextFromMarkdown(this.message || '');
+        return /[\u0400-\u04FF]/.test(plain);
+      } catch (_) {
+        return /[\u0400-\u04FF]/.test(this.message || '');
+      }
+    },
+    plainMessagePreview() {
+      try {
+        return (extractTextFromMarkdown(this.message || '') || '').trim();
+      } catch (_) {
+        return (this.message || '').trim();
+      }
+    },
+    cyrillicConfirmTitle() {
+      return 'Are you sure you want to send this message in Russian?';
+    },
+    cyrillicConfirmDescription() {
+  return 'The following text contains Cyrillic characters:';
     },
     showReplyHead() {
       return !this.isOnPrivateNote && this.isAnEmailChannel;
@@ -387,11 +426,153 @@ export default {
       const { slug = '' } = portal;
       return slug;
     },
+    // Channel selector: only inboxes linked to this contact
+    availableInboxes() {
+      const fallback = [this.inbox].filter(Boolean);
+      // Prefer conversation payload to avoid store staleness
+      const cisFromConversation = this.currentChat?.meta?.sender?.contact_inboxes;
+      const cisFromStore = this.currentContact?.contact_inboxes;
+      const contactInboxes = Array.isArray(cisFromConversation)
+        ? cisFromConversation
+        : Array.isArray(cisFromStore)
+        ? cisFromStore
+        : null;
+
+      if (!contactInboxes || !contactInboxes.length) {
+        // Even if contact has no linked inboxes, we might want to surface
+        // WhatsApp API inboxes when a phone number is present.
+        const augmented = [...fallback];
+        try {
+          if (this.hasContactPhoneNumber) {
+            const allInboxes = this.$store.getters['inboxes/getInboxes'] || [];
+            const whatsappApiInboxes = allInboxes.filter(ix => {
+              return (
+                ix?.channel_type === 'Channel::Api' &&
+                (ix?.additional_attributes?.api_medium || '') === 'whatsapp'
+              );
+            });
+            whatsappApiInboxes.forEach(ix => augmented.push(ix));
+          }
+        } catch (_) {}
+        // Dedupe by id
+        const byId = new Map();
+        augmented.forEach(ix => {
+          if (ix && ix.id) byId.set(Number(ix.id), ix);
+        });
+        return Array.from(byId.values());
+      }
+
+      // Map to inbox objects, dedupe by id, and keep only valid ones
+      const byId = new Map();
+      contactInboxes.forEach(ci => {
+        const id = ci.inbox_id || ci.inbox?.id;
+        if (!id) return;
+        const inboxObj = ci.inbox && typeof ci.inbox === 'object'
+          ? ci.inbox
+          : this.$store.getters['inboxes/getInbox'](id);
+        if (inboxObj && inboxObj.id) {
+          byId.set(Number(inboxObj.id), inboxObj);
+        }
+      });
+      // Augment with WhatsApp API inboxes when a phone number is present
+      try {
+        if (this.hasContactPhoneNumber) {
+          const allInboxes = this.$store.getters['inboxes/getInboxes'] || [];
+          const whatsappApiInboxes = allInboxes.filter(ix => {
+            return (
+              ix?.channel_type === 'Channel::Api' &&
+              (ix?.additional_attributes?.api_medium || '') === 'whatsapp'
+            );
+          });
+          whatsappApiInboxes.forEach(ix => {
+            if (ix && ix.id) byId.set(Number(ix.id), ix);
+          });
+        }
+      } catch (_) {}
+      return Array.from(byId.values());
+    },
+    hasContactPhoneNumber() {
+      const fromConversation = this.currentChat?.meta?.sender?.phone_number;
+      const fromStore = this.currentContact?.phone_number;
+      const value = (fromConversation ?? fromStore ?? '').toString().trim();
+      return !!value;
+    },
+    hasMultipleInboxes() {
+      // Show channel selector if:
+      // - merged conversation with 2+ channels, OR
+      // - contact has a phone number AND at least one WhatsApp API inbox exists
+      const isMergedConversation = this.currentChat?.meta?.is_merged || false;
+      const hasMultipleChannels = this.availableInboxes.length > 1;
+      const hasWhatsappAPIInbox = this.availableInboxes.some(ix =>
+        ix?.channel_type === 'Channel::Api' &&
+        (ix?.additional_attributes?.api_medium || '') === 'whatsapp'
+      );
+      const result = (isMergedConversation && hasMultipleChannels) || (this.hasContactPhoneNumber && hasWhatsappAPIInbox);
+      console.log('🔍 hasMultipleInboxes:', {
+        isMergedConversation,
+        hasMultipleChannels,
+        hasWhatsappAPIInbox,
+        hasContactPhoneNumber: this.hasContactPhoneNumber,
+        availableInboxesCount: this.availableInboxes.length,
+        result
+      });
+      return result;
+    },
+    // Determine the inbox of the latest message in the chat
+    lastMessageInboxId() {
+      try {
+        const messages = this.currentChat?.messages || [];
+        if (!messages.length) return null;
+        // Find latest by created_at to be robust
+        const latest = messages.reduce((acc, m) => {
+          const accTime = new Date(acc.created_at || acc.createdAt || 0).getTime();
+          const mTime = new Date(m.created_at || m.createdAt || 0).getTime();
+          return mTime >= accTime ? m : acc;
+        }, messages[0]);
+        let inboxId =
+          latest.inbox_id ||
+          latest.inboxId ||
+          latest.content_attributes?.inbox_id ||
+          latest.content_attributes?.preferred_inbox_id ||
+          latest.content_attributes?.attempted_inbox_id ||
+          null;
+        // If outgoing and still missing, infer from conversation
+        const messageType = latest.message_type || latest.messageType;
+        if (!inboxId && messageType === 'outgoing') {
+          inboxId =
+            this.currentChat?.preferred_inbox_id ||
+            this.currentChat?.inbox_id ||
+            null;
+        }
+        return inboxId ? Number(inboxId) : null;
+      } catch (_) {
+        return null;
+      }
+    },
+    preferredInboxId() {
+      const convValue = this.currentChat ? this.currentChat.preferred_inbox_id : null;
+      const fallback =
+        convValue ??
+        this.lastMessageInboxId ??
+        (this.currentChat ? this.currentChat.inbox_id : null) ??
+        null;
+      const result = this.preferredInboxIdOverride ?? fallback;
+      console.log('🔍 preferredInboxId (computed):', {
+        override: this.preferredInboxIdOverride,
+        convValue,
+        lastMessageInboxId: this.lastMessageInboxId,
+        conversationInboxId: this.currentChat?.inbox_id,
+        result,
+      });
+      return result;
+    },
   },
   watch: {
     currentChat(conversation, oldConversation) {
       const { can_reply: canReply } = conversation;
       if (oldConversation && oldConversation.id !== conversation.id) {
+  // Reset local override when switching conversations
+  this.preferredInboxIdOverride = null;
         // Only update email fields when switching to a completely different conversation (by ID)
         // This prevents overwriting user input (e.g., CC/BCC fields) when performing actions
         // like self-assign or other updates that do not actually change the conversation context
@@ -495,6 +676,78 @@ export default {
     );
   },
   methods: {
+    async onChannelChanged(selectedInbox) {
+      console.log('🔄 ReplyBox: onChannelChanged called with:', selectedInbox);
+      console.log('📋 ReplyBox: current conversation:', this.currentChat);
+      
+      if (!this.currentChat || !this.currentChat.id) {
+        console.log('❌ ReplyBox: No current conversation available');
+        return;
+      }
+      
+      try {
+        // Optimistic UI update so selector reflects immediately
+  const conversationId = this.currentChat.id;
+  const prevPreferred = this.currentChat.preferred_inbox_id ?? null;
+  // Update local override so UI and payload switch immediately
+  this.preferredInboxIdOverride = selectedInbox.id;
+        this.$store.commit('UPDATE_CONVERSATION', {
+          id: conversationId,
+          preferred_inbox_id: selectedInbox.id,
+          updated_at: new Date().toISOString(),
+        });
+        console.log('⚡ ReplyBox: Optimistic preferred_inbox_id commit =', selectedInbox.id);
+
+        console.log('📞 ReplyBox: calling API setPreferredInbox...');
+        // Call the API to persist change (action will confirm or revert)
+        const result = await this.$store.dispatch('conversations/setPreferredInbox', {
+          conversationId,
+          preferredInboxId: selectedInbox.id,
+        });
+        
+        console.log('✅ ReplyBox: API call successful:', result);
+        if (!result) {
+          console.log('ℹ️ ReplyBox: No response body; keeping optimistic selection');
+        }
+        
+        // Show success message
+        this.$store.dispatch('notifications/show', {
+          message: this.$t('CONVERSATION.CHANNEL_SWITCHED', { 
+            channel: selectedInbox.name 
+          }),
+          type: 'success',
+        });
+        
+        // Show channel change indicator in message list
+        this.$emit('channel-changed', {
+          fromInbox: this.inbox,
+          toInbox: selectedInbox,
+          timestamp: new Date(),
+        });
+      } catch (error) {
+        console.error('❌ ReplyBox: Error in onChannelChanged:', error);
+        // Revert optimistic update on failure
+        const conversationId = this.currentChat?.id;
+        if (conversationId) {
+          const prevPreferred = this.currentChat?.preferred_inbox_id ?? null;
+          // We don't know previous value here after optimistic commit; ask store for snapshot
+          // Safer: fetch from allConversations or just unset (null) to avoid stale UI
+          this.$store.commit('UPDATE_CONVERSATION', {
+            id: conversationId,
+            preferred_inbox_id: prevPreferred,
+            updated_at: new Date().toISOString(),
+          });
+          this.preferredInboxIdOverride = prevPreferred ?? null;
+          console.log('↩️ ReplyBox: Reverted preferred_inbox_id due to error');
+        }
+        
+        // Show error message
+        this.$store.dispatch('notifications/show', {
+          message: this.$t('CONVERSATION.CHANNEL_SWITCH_ERROR'),
+          type: 'error',
+        });
+      }
+    },
     handleInsert(article) {
       const { url, title } = article;
       if (this.isRichEditorEnabled) {
@@ -728,6 +981,13 @@ export default {
           });
     },
     async onSendReply() {
+      // If message contains Cyrillic and it's a public reply, ask for confirmation first
+      if (!this.isOnPrivateNote && this.hasCyrillicLetters) {
+        const okCyr = await this.$refs.cyrillicConfirmDialog.showConfirmation();
+        if (!okCyr) {
+          return; // User canceled; keep message unchanged and button remains red
+        }
+      }
       const undefinedVariables = getUndefinedVariablesInMessage({
         message: this.message,
         variables: this.messageVariables,
@@ -791,6 +1051,12 @@ export default {
         useTrack(CONVERSATION_EVENTS.INSERTED_A_CANNED_RESPONSE);
         this.message = updatedMessage;
       }, 100);
+    },
+    insertText(text) {
+      // Insert text at the current cursor position or append to the end
+      const currentMessage = this.message || '';
+      this.message = currentMessage + (currentMessage ? ' ' : '') + text;
+      console.log('📝 Inserted text from voice transcription:', text);
     },
     setReplyMode(mode = REPLY_EDITOR_MODES.REPLY) {
       const { can_reply: canReply } = this.currentChat;
@@ -868,6 +1134,92 @@ export default {
     hideEmojiPicker() {
       if (this.showEmojiPicker) {
         this.toggleEmojiPicker();
+      }
+    },
+    // Whisper recording methods
+    toggleWhisperRecorder() {
+      this.isWhisperRecording = !this.isWhisperRecording;
+      if (!this.isWhisperRecording) {
+        this.resetWhisperRecorderInput();
+      }
+    },
+    onWhisperRecordProgressChanged(duration) {
+      this.whisperRecordingAudioDurationText = duration;
+    },
+    async onFinishWhisperRecorder(file) {
+      // Set audio state to stopped but keep recording UI active during processing
+      this.whisperRecordingAudioState = 'stopped';
+      
+      try {
+        console.log('🎤 Sending audio to Whisper for transcription...');
+        
+        // Import Langflow API dynamically
+        const LangflowApi = await import('dashboard/api/langflow');
+        
+        // Send audio to Whisper with original filename
+        const response = await LangflowApi.default.transcribeAudio(file.file, file.name);
+        
+        // Check if we have actual transcribed text (not just file upload success)
+        // Response can contain either 'text' or 'output' field with the transcribed text
+        const transcribedText = response.data.text || response.data.output;
+        
+        if (response.data.success && transcribedText && transcribedText.trim()) {
+          console.log('✅ Whisper transcription successful:', transcribedText);
+          
+          // Insert transcribed text into message input
+          const currentMessage = this.message || '';
+          const cleanText = transcribedText.trim(); // Remove leading/trailing whitespace
+          
+          // Smart spacing: add space only if current message doesn't end with whitespace
+          const needsSpace = currentMessage && !currentMessage.match(/\s$/);
+          this.message = currentMessage + (needsSpace ? ' ' : '') + cleanText;
+          
+          // Reset ALL states after successful transcription with actual text
+          this.isWhisperProcessing = false;
+          this.isWhisperRecording = false;
+          
+          // Focus on input
+          this.$nextTick(() => {
+            if (this.$refs.messageInput) {
+              this.$refs.messageInput.focus();
+            }
+          });
+        } else if (response.data.success && !transcribedText) {
+          // This is likely Stage 1 response (file upload success), keep spinner running
+          // Don't reset states here - keep spinner and recording UI active
+        } else {
+          console.error('❌ Whisper transcription failed:', response.data.error);
+          useAlert(response.data.error || 'Transcription failed');
+          // Reset ALL states on error
+          this.isWhisperProcessing = false;
+          this.isWhisperRecording = false;
+        }
+      } catch (error) {
+        console.error('💥 Error during Whisper transcription:', error);
+        useAlert('Error during transcription: ' + error.message);
+        // Reset ALL states on error
+        this.isWhisperProcessing = false;
+        this.isWhisperRecording = false;
+      } finally {
+        // Always reset audio recorder input state when we're completely done
+        if (!this.isWhisperRecording) {
+          this.resetWhisperRecorderInput();
+        }
+      }
+    },
+    resetWhisperRecorderInput() {
+      this.whisperRecordingAudioDurationText = '';
+      this.whisperRecordingAudioState = '';
+    },
+    onWhisperAccept() {
+      console.log('✅ Whisper Accept clicked');
+      
+      // Set processing state to show spinner
+      this.isWhisperProcessing = true;
+      
+      // Stop the whisper recording and trigger transcription
+      if (this.isWhisperRecording && this.$refs.whisperAudioRecorderInput) {
+        this.$refs.whisperAudioRecorderInput.stopRecording();
       }
     },
     hideMentions() {
@@ -998,6 +1350,18 @@ export default {
         sender: this.sender,
       };
       messagePayload = this.setReplyToInPayload(messagePayload);
+
+      // Include preferred inbox ID when applicable
+      const hasWhatsappAPIInbox = this.availableInboxes.some(ix =>
+        ix?.channel_type === 'Channel::Api' &&
+        (ix?.additional_attributes?.api_medium || '') === 'whatsapp'
+      );
+      const shouldIncludePreferred =
+        !!this.preferredInboxId && (this.hasMultipleInboxes || (this.hasContactPhoneNumber && hasWhatsappAPIInbox));
+      if (shouldIncludePreferred) {
+        messagePayload.preferred_inbox_id = this.preferredInboxId;
+        console.log('📨 Adding preferred_inbox_id to messagePayload:', this.preferredInboxId);
+      }
 
       if (this.attachedFiles && this.attachedFiles.length) {
         messagePayload.files = [];
@@ -1156,6 +1520,12 @@ export default {
         @play="recordingAudioState = 'playing'"
         @pause="recordingAudioState = 'paused'"
       />
+            <AudioRecorder
+        v-if="isWhisperRecording"
+        ref="whisperAudioRecorderInput"
+        :audio-record-format="audioRecordFormat"
+        @finish-record="onFinishWhisperRecorder"
+      />
       <ResizableTextArea
         v-else-if="!showRichContentEditor"
         ref="messageInput"
@@ -1224,7 +1594,12 @@ export default {
       :recording-audio-duration-text="recordingAudioDurationText"
       :recording-audio-state="recordingAudioState"
       :send-button-text="replyButtonLabel"
+  :send-warning="!isOnPrivateNote && hasCyrillicLetters"
       :show-audio-recorder="showAudioRecorder"
+      :show-whisper-button="showWhisperRecorder"
+      :is-whisper-recording="isWhisperRecording"
+      :is-whisper-processing="isWhisperProcessing"
+      :toggle-whisper-recorder="toggleWhisperRecorder"
       :show-editor-toggle="isAPIInbox && !isOnPrivateNote"
       :show-emoji-picker="showEmojiPicker"
       :show-file-upload="showFileUpload"
@@ -1234,10 +1609,18 @@ export default {
       :message="message"
       :portal-slug="connectedPortalSlug"
       :new-conversation-modal-active="newConversationModalActive"
+      :available-inboxes="availableInboxes"
+      :current-inbox-id="currentChat ? currentChat.inbox_id : (inbox ? inbox.id : null)"
+      :preferred-inbox-id="preferredInboxId"
+      :is-merged-conversation="currentChat?.meta?.is_merged || false"
+  :has-phone-number="hasContactPhoneNumber"
       @select-whatsapp-template="openWhatsappTemplateModal"
       @toggle-editor="toggleRichContentEditor"
       @replace-text="replaceText"
+      @insert-text="insertText"
       @toggle-insert-article="toggleInsertArticle"
+      @whisper-accept="onWhisperAccept"
+      @channel-changed="onChannelChanged"
     />
     <WhatsappTemplates
       :inbox-id="inbox.id"
@@ -1251,6 +1634,15 @@ export default {
       ref="confirmDialog"
       :title="$t('CONVERSATION.REPLYBOX.UNDEFINED_VARIABLES.TITLE')"
       :description="undefinedVariableMessage"
+    />
+    <woot-confirm-modal
+      ref="cyrillicConfirmDialog"
+  :title="cyrillicConfirmTitle"
+  :description="cyrillicConfirmDescription"
+  :message-preview="(message || '').trim()"
+  confirm-label="Confirm"
+  cancel-label="Cancel"
+  confirm-color="ruby"
     />
   </div>
 </template>

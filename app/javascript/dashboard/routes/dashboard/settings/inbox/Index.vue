@@ -70,6 +70,19 @@ const openDelete = inbox => {
   showDeletePopup.value = true;
   selectedInbox.value = inbox;
 };
+
+// Custom avatar for API inbox subtypes (whatsapp/wallapop)
+const customAvatar = inbox => {
+  try {
+    if (inbox?.channel_type !== 'Channel::Api') return null;
+    const medium = inbox?.additional_attributes?.api_medium;
+  if (medium === 'whatsapp') return '/inboxes/whatsapp.png';
+  if (medium === 'wallapop') return '/inboxes/wallapop.png';
+    return null;
+  } catch (_) {
+    return null;
+  }
+};
 </script>
 
 <template>
@@ -112,7 +125,14 @@ const openDelete = inbox => {
                   v-else
                   class="w-[48px] h-[48px] flex justify-center items-center bg-n-alpha-3 rounded-full p-2 ring ring-n-solid-1 border border-n-strong shadow-sm"
                 >
-                  <ChannelIcon class="size-5" :inbox="inbox" />
+                  <img
+                    v-if="customAvatar(inbox)"
+                    :src="customAvatar(inbox)"
+                    :alt="inbox.name"
+                    class="w-5 h-5 object-contain"
+                    draggable="false"
+                  />
+                  <ChannelIcon v-else class="size-5" :inbox="inbox" />
                 </div>
                 <div>
                   <span class="block font-medium capitalize">

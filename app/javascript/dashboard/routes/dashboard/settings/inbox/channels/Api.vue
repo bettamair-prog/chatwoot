@@ -22,6 +22,7 @@ export default {
     return {
       channelName: '',
       webhookUrl: '',
+  apiMedium: 'standard', // standard | whatsapp | wallapop
     };
   },
   computed: {
@@ -46,6 +47,7 @@ export default {
           channel: {
             type: 'api',
             webhook_url: this.webhookUrl,
+            additional_attributes: { api_medium: this.apiMedium },
           },
         });
 
@@ -76,6 +78,16 @@ export default {
       class="flex flex-wrap flex-col mx-0"
       @submit.prevent="createChannel()"
     >
+      <div class="flex-shrink-0 flex-grow-0">
+        <label>
+          Chanel Type
+          <select v-model="apiMedium">
+            <option value="standard">Standard</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="wallapop">Wallapop</option>
+          </select>
+        </label>
+      </div>
       <div class="flex-shrink-0 flex-grow-0">
         <label :class="{ error: v$.channelName.$error }">
           {{ $t('INBOX_MGMT.ADD.API_CHANNEL.CHANNEL_NAME.LABEL') }}

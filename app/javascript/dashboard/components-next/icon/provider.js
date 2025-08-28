@@ -25,6 +25,13 @@ export function useChannelIcon(inbox) {
     const type = inbox.channel_type;
     let icon = channelTypeIconMap[type];
 
+    // Custom API subtypes via additional_attributes.api_medium
+    if (type === 'Channel::Api') {
+      const medium = inbox.additional_attributes?.api_medium;
+      if (medium === 'whatsapp') icon = 'i-ri-whatsapp-fill';
+      if (medium === 'wallapop') icon = 'i-ri-cloudy-fill'; // placeholder; can be swapped to brand icon
+    }
+
     if (type === 'Channel::Email' && inbox.provider) {
       if (Object.keys(providerIconMap).includes(inbox.provider)) {
         icon = providerIconMap[inbox.provider];

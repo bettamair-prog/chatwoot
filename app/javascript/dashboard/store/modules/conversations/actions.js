@@ -13,6 +13,20 @@ import messageReadActions from './actions/messageReadActions';
 import messageTranslateActions from './actions/messageTranslateActions';
 import * as Sentry from '@sentry/vue';
 
+// Simple per-conversation sequential queue for translations
+// Ensures we only run one translation request at a time per conversation
+const translationQueues = new Map(); // conversationId -> Promise chain
+const enqueueTranslation = (conversationId, fn) => {
+  const prev = translationQueues.get(conversationId) || Promise.resolve();
+  const next = prev
+    .then(() => fn())
+    .catch(() => {
+      // swallow to avoid breaking the chain
+    });
+  translationQueues.set(conversationId, next);
+  return next;
+};
+
 export const hasMessageFailedWithExternalError = pendingMessage => {
   // This helper is used to check if the message has failed with an external error.
   // We have two cases
@@ -78,19 +92,114 @@ const actions = {
     commit(types.CLEAR_CURRENT_CHAT_WINDOW);
   },
 
-  fetchPreviousMessages: async ({ commit }, data) => {
+  fetchPreviousMessages: async ({ commit, getters, rootGetters }, data) => {
+    console.log('[fetchPreviousMessages] Called with data:', data);
     try {
       const {
         data: { meta, payload },
       } = await MessageApi.getPreviousMessages(data);
+      console.log('[fetchPreviousMessages] Received payload:', payload.length, 'messages');
       commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
         id: data.conversationId,
         data: meta,
       });
-      commit(types.SET_PREVIOUS_CONVERSATIONS, {
-        id: data.conversationId,
-        data: payload,
-      });
+      const currentConversation = getters.getConversationById(
+        data.conversationId
+      );
+      // Enrich messages with inbox object so UI can render channel without flicker
+      const addInboxObject = msg => {
+        try {
+          let inboxId =
+            msg.inbox_id ||
+            msg.inboxId ||
+            msg.content_attributes?.inbox_id ||
+            msg.content_attributes?.preferred_inbox_id ||
+            msg.content_attributes?.attempted_inbox_id;
+          // Fallback: if outgoing and no inbox on message, infer from conversation
+          if (!inboxId && msg.message_type === MESSAGE_TYPE.OUTGOING) {
+            inboxId =
+              currentConversation?.preferred_inbox_id ||
+              currentConversation?.inbox_id ||
+              null;
+            if (inboxId) {
+              msg.inbox_id = inboxId;
+            }
+          }
+          if (inboxId && !msg.inbox) {
+            // Try store first
+            let inboxObj = rootGetters['inboxes/getInbox'](inboxId);
+            // If store not ready, try deriving from contact_inboxes within the conversation
+            if (!inboxObj || !Object.keys(inboxObj).length) {
+              const cis =
+                currentConversation?.meta?.sender?.contact_inboxes || [];
+              const match = cis.find(ci => {
+                const ciInboxId = ci.inbox_id || ci.inbox?.id;
+                return Number(ciInboxId) === Number(inboxId);
+              });
+              if (match?.inbox) {
+                inboxObj = match.inbox;
+              }
+            }
+            if (inboxObj && Object.keys(inboxObj).length) {
+              msg.inbox = inboxObj;
+            }
+          }
+        } catch (e) {}
+        return msg;
+      };
+      const enrichedPayload = Array.isArray(payload)
+        ? payload.map(addInboxObject)
+        : [];
+      
+      // Если это merged conversation
+      if (data.mergeContactConversations) {
+        // Получаем текущий conversation из store
+        const currentConversation = getters.getConversationById(data.conversationId);
+        
+        // Если это первая загрузка (нет сообщений или dataFetched === false), 
+        // заменяем все сообщения
+        if (!currentConversation || !currentConversation.messages || 
+            currentConversation.messages.length === 0 || 
+            currentConversation.dataFetched === false) {
+          console.log('[fetchPreviousMessages] Using SET_MISSING_MESSAGES for initial merged conversation load');
+          commit(types.SET_MISSING_MESSAGES, {
+            id: data.conversationId,
+            data: enrichedPayload,
+          });
+        } else {
+          // Если уже есть сообщения, добавляем новые к существующим
+          console.log('[fetchPreviousMessages] Using SET_MERGED_PREVIOUS_CONVERSATIONS for incremental load');
+          commit(types.SET_MERGED_PREVIOUS_CONVERSATIONS, {
+            id: data.conversationId,
+            data: enrichedPayload,
+          });
+        }
+      } else {
+        // Обычная логика для не-merged conversations
+        const currentConversation = getters.getConversationById(
+          data.conversationId
+        );
+        const isInitialLoad =
+          !currentConversation ||
+          !Array.isArray(currentConversation.messages) ||
+          currentConversation.messages.length === 0 ||
+          currentConversation.dataFetched === false;
+
+        if (isInitialLoad) {
+          // Replace messages on first load
+          commit(types.SET_MISSING_MESSAGES, {
+            id: data.conversationId,
+            data: enrichedPayload,
+          });
+        } else {
+          // Prepend older messages on pagination
+          commit(types.SET_PREVIOUS_CONVERSATIONS, {
+            id: data.conversationId,
+            data: enrichedPayload,
+          });
+        }
+      }
+      
       if (!payload.length) {
         commit(types.SET_ALL_MESSAGES_LOADED);
       }
@@ -122,7 +231,7 @@ const actions = {
   },
 
   syncActiveConversationMessages: async (
-    { commit, state, dispatch },
+    { commit, state, dispatch, rootGetters },
     { conversationId }
   ) => {
     const { allConversations, syncConversationsMessages } = state;
@@ -133,21 +242,51 @@ const actions = {
     if (!selectedChat) return;
     try {
       const { messages } = selectedChat;
+      
+      // Check if this is a merged conversation
+      const isMerged = selectedChat.meta?.is_merged || false;
+      
       // Fetch all the messages after the last message id
       const {
         data: { meta, payload },
       } = await MessageApi.getPreviousMessages({
         conversationId,
         after: lastMessageId,
+        mergeContactConversations: isMerged,
       });
       commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
         id: conversationId,
         data: meta,
       });
       // Find the messages that are not already present in the store
-      const missingMessages = payload.filter(
+      let missingMessages = payload.filter(
         message => !messages.find(item => item.id === message.id)
       );
+      // Enrich with inbox object for proper channel rendering
+      const currentConversation = getters.getConversationById(conversationId);
+      missingMessages = missingMessages.map(msg => {
+        try {
+          const inboxId = msg.inbox_id || msg.inboxId;
+          if (inboxId && !msg.inbox) {
+            let inboxObj = rootGetters['inboxes/getInbox'](inboxId);
+            if (!inboxObj || !Object.keys(inboxObj).length) {
+              const cis =
+                currentConversation?.meta?.sender?.contact_inboxes || [];
+              const match = cis.find(ci => {
+                const ciInboxId = ci.inbox_id || ci.inbox?.id;
+                return Number(ciInboxId) === Number(inboxId);
+              });
+              if (match?.inbox) {
+                inboxObj = match.inbox;
+              }
+            }
+            if (inboxObj && Object.keys(inboxObj).length) {
+              msg.inbox = inboxObj;
+            }
+          }
+        } catch (e) {}
+        return msg;
+      });
       selectedChat.messages.push(...missingMessages);
       // Sort the messages by created_at
       const sortedMessages = selectedChat.messages.sort((a, b) => {
@@ -185,18 +324,78 @@ const actions = {
     });
   },
 
-  async setActiveChat({ commit, dispatch }, { data, after }) {
+  fetchInitialMessages: async ({ dispatch }, { conversationId, before, mergeContactConversations = false }) => {
+    console.log('[fetchInitialMessages] Called with:', { conversationId, before, mergeContactConversations });
+    try {
+      await dispatch('fetchPreviousMessages', {
+        conversationId,
+        before,
+        mergeContactConversations,
+      });
+    } catch (error) {
+      console.error('[fetchInitialMessages] Error:', error);
+      throw error;
+    }
+  },
+
+  async setActiveChat({ commit, dispatch, getters }, { data, after }) {
     commit(types.SET_CURRENT_CHAT_WINDOW, data);
     commit(types.CLEAR_ALL_MESSAGES_LOADED);
-    if (data.dataFetched === undefined) {
+    
+    console.log('🔍 setActiveChat called:', {
+      dataFetched: data.dataFetched,
+      conversationId: data.id,
+      hasMessages: data.messages?.length > 0
+    });
+    
+  if (data.dataFetched === undefined) {
       try {
+        // Проверяем, нужно ли объединять разговоры контакта
+        const contact = data.meta?.sender;
+        const shouldMerge = contact && 
+          contact.contact_inboxes && 
+          contact.contact_inboxes.length > 1;
+          
+        console.log('🔍 setActiveChat shouldMerge:', shouldMerge);
+        
+        // Pass 'before' only if messages already exist
+        const hasMessages = Array.isArray(data.messages) && data.messages.length > 0;
         await dispatch('fetchPreviousMessages', {
           after,
-          before: data.messages[0].id,
+          before: hasMessages ? data.messages[0].id : undefined,
           conversationId: data.id,
+          mergeContactConversations: shouldMerge,
         });
         data.dataFetched = true;
+
+        // Default preferred inbox to last message's channel when not set
+        try {
+          const conversation = getters.getConversationById(data.id);
+          const messages = conversation?.messages || data.messages || [];
+          if (!data.preferred_inbox_id && messages.length) {
+            const latest = messages.reduce((acc, m) => {
+              const accTime = new Date(acc.created_at || acc.createdAt || 0).getTime();
+              const mTime = new Date(m.created_at || m.createdAt || 0).getTime();
+              return mTime >= accTime ? m : acc;
+            }, messages[0]);
+            const inboxId =
+              latest.inbox_id ||
+              latest.inboxId ||
+              latest.content_attributes?.preferred_inbox_id ||
+              latest.content_attributes?.inbox_id ||
+              latest.content_attributes?.attempted_inbox_id ||
+              null;
+            if (inboxId) {
+              commit(types.UPDATE_CONVERSATION, {
+                id: data.id,
+                preferred_inbox_id: Number(inboxId),
+                updated_at: new Date().toISOString(),
+              });
+            }
+          }
+        } catch (_) {}
       } catch (error) {
+        console.error('🔍 setActiveChat error:', error);
         // Ignore error
       }
     }
@@ -261,12 +460,36 @@ const actions = {
     }
   },
 
-  createPendingMessageAndSend: async ({ dispatch }, data) => {
+  createPendingMessageAndSend: async ({ dispatch, state, rootGetters }, data) => {
     const pendingMessage = createPendingMessage(data);
+
+    // Ensure channel info is present on the pending message to prevent
+    // 'Unknown Channel' flashes in the UI separators.
+    try {
+      const conversation = state.allConversations.find(
+        c => c.id === data.conversationId
+      );
+      const sendingInboxId =
+        data.preferred_inbox_id ??
+        conversation?.preferred_inbox_id ??
+        conversation?.inbox_id ?? null;
+
+      if (sendingInboxId) {
+        // Attach both inbox_id and the full inbox object so the UI has name and type
+        pendingMessage.inbox_id = sendingInboxId;
+        const inboxObj = rootGetters['inboxes/getInbox'](sendingInboxId);
+        if (inboxObj && Object.keys(inboxObj).length) {
+          pendingMessage.inbox = inboxObj;
+        }
+      }
+    } catch (e) {
+      // Non-fatal; if enrichment fails, sending proceeds.
+    }
+
     dispatch('sendMessageWithData', pendingMessage);
   },
 
-  sendMessageWithData: async ({ commit }, pendingMessage) => {
+  sendMessageWithData: async ({ commit, rootGetters, getters }, pendingMessage) => {
     const { conversation_id: conversationId, id } = pendingMessage;
     try {
       commit(types.ADD_MESSAGE, {
@@ -276,12 +499,34 @@ const actions = {
       const response = hasMessageFailedWithExternalError(pendingMessage)
         ? await MessageApi.retry(conversationId, id)
         : await MessageApi.create(pendingMessage);
+      // Enrich server response with inbox object for immediate channel rendering
+      const serverMsg = { ...response.data };
+      try {
+        const inboxId = serverMsg.inbox_id || serverMsg.inboxId;
+        if (inboxId && !serverMsg.inbox) {
+          let inboxObj = rootGetters['inboxes/getInbox'](inboxId);
+          if (!inboxObj || !Object.keys(inboxObj).length) {
+            const currentConversation = getters.getConversationById(conversationId);
+            const cis = currentConversation?.meta?.sender?.contact_inboxes || [];
+            const match = cis.find(ci => {
+              const ciInboxId = ci.inbox_id || ci.inbox?.id;
+              return Number(ciInboxId) === Number(inboxId);
+            });
+            if (match?.inbox) {
+              inboxObj = match.inbox;
+            }
+          }
+          if (inboxObj && Object.keys(inboxObj).length) {
+            serverMsg.inbox = inboxObj;
+          }
+        }
+      } catch (e) {}
       commit(types.ADD_MESSAGE, {
-        ...response.data,
+        ...serverMsg,
         status: MESSAGE_STATUS.SENT,
       });
       commit(types.ADD_CONVERSATION_ATTACHMENTS, {
-        ...response.data,
+        ...serverMsg,
         status: MESSAGE_STATUS.SENT,
       });
     } catch (error) {
@@ -299,7 +544,34 @@ const actions = {
     }
   },
 
-  addMessage({ commit }, message) {
+  addMessage({ commit, rootGetters, getters }, message) {
+    // Hydrate inbox for realtime messages if missing
+    try {
+      let inboxId =
+        message.inbox_id ||
+        message.inboxId ||
+        message.content_attributes?.inbox_id ||
+        message.content_attributes?.preferred_inbox_id ||
+        message.content_attributes?.attempted_inbox_id;
+      if (!inboxId && message.message_type === MESSAGE_TYPE.OUTGOING) {
+        const convo = getters.getConversationById(message.conversation_id);
+        inboxId =
+          convo?.preferred_inbox_id ||
+          convo?.inbox_id ||
+          null;
+        if (inboxId) message.inbox_id = inboxId;
+      }
+      if (inboxId && !message.inbox) {
+        const inboxObj = rootGetters['inboxes/getInbox'](inboxId);
+        if (inboxObj && Object.keys(inboxObj).length) {
+          message.inbox = { ...inboxObj };
+          // Для API каналов добавляем api_medium из additional_attributes
+          if (inboxObj.channel_type === 'Channel::Api' && inboxObj.channel?.additional_attributes?.api_medium) {
+            message.inbox.api_medium = inboxObj.channel.additional_attributes.api_medium;
+          }
+        }
+      }
+    } catch (e) {}
     commit(types.ADD_MESSAGE, message);
     if (message.message_type === MESSAGE_TYPE.INCOMING) {
       commit(types.SET_CONVERSATION_CAN_REPLY, {
@@ -510,6 +782,90 @@ const actions = {
 
   ...messageReadActions,
   ...messageTranslateActions,
+
+  async translateMissingInConversation({ state, dispatch }, { conversationId, targetLanguage }) {
+    const conversation = state.allConversations.find(c => c.id === conversationId);
+    if (!conversation || !Array.isArray(conversation.messages)) return;
+    const messages = conversation.messages || [];
+    const tasks = [];
+    messages.forEach(m => {
+      const has = (m.translations && m.translations[targetLanguage]) ||
+        (m.content_attributes && m.content_attributes.translations && m.content_attributes.translations[targetLanguage]);
+      const isPrivate = m.private === true;
+      const hasPlainText = typeof m.content === 'string' && m.content.trim().length > 0;
+      const emailHtml = m.content_attributes?.email?.html_content?.full;
+      const emailText = m.content_attributes?.email?.text_content?.full;
+      const hasEmailText = !!(emailHtml || emailText);
+      const hasTranslatable = hasPlainText || hasEmailText;
+      if (!has && hasTranslatable && !isPrivate) {
+        tasks.push(() =>
+          enqueueTranslation(conversationId, () =>
+            dispatch('translateMessage', { conversationId, messageId: m.id, targetLanguage })
+          )
+        );
+      }
+    });
+    // Kick off tasks; each task returns a promise already chained per conversation
+    for (const run of tasks) {
+      // eslint-disable-next-line no-await-in-loop
+      await run();
+    }
+  },
+
+  setConversationAutoTranslate: async ({ commit }, { conversationId, autoTranslateEnabled }) => {
+    try {
+      await ConversationApi.toggleAutoTranslate({ conversationId, autoTranslateEnabled });
+      commit(types.SET_CONVERSATION_AUTO_TRANSLATE, { conversationId, autoTranslateEnabled });
+    } catch (error) {
+      // Handle error if needed
+      console.error('Failed to set auto translate:', error);
+    }
+  },
+
+  async setPreferredInbox({ commit, state }, { conversationId, preferredInboxId }) {
+    // Optimistic update: immediately reflect selection in UI
+    const current = state.allConversations.find(c => c.id === conversationId);
+    const previousPreferred = current ? current.preferred_inbox_id : null;
+
+    // Bump updated_at to bypass out-of-order guard in mutation
+    const optimisticPayload = {
+      id: conversationId,
+      preferred_inbox_id: preferredInboxId,
+      updated_at: new Date().toISOString(),
+    };
+
+    commit(types.UPDATE_CONVERSATION, optimisticPayload);
+    console.log('🔧 Store action: optimistic commit preferred_inbox_id =', preferredInboxId);
+
+    try {
+      const response = await ConversationApi.setPreferredInbox(conversationId, preferredInboxId);
+      // Treat any 2xx as success; some endpoints may return 204 with no body
+      const ok = response && String(response.status).startsWith('2');
+      const serverPreferred = response?.data?.preferred_inbox_id ?? preferredInboxId;
+
+      if (!ok) {
+        throw new Error(`Non-2xx status: ${response?.status}`);
+      }
+
+      // Ensure store matches server echo (in case server coerces types)
+      commit(types.UPDATE_CONVERSATION, {
+        id: conversationId,
+        preferred_inbox_id: serverPreferred,
+        updated_at: new Date().toISOString(),
+      });
+      console.log('🔧 Store action: server confirm preferred_inbox_id =', serverPreferred);
+      return { preferred_inbox_id: serverPreferred };
+    } catch (error) {
+      // Revert optimistic change on failure
+      commit(types.UPDATE_CONVERSATION, {
+        id: conversationId,
+        preferred_inbox_id: previousPreferred ?? null,
+        updated_at: new Date().toISOString(),
+      });
+      console.error('🔧 Store action: Failed to set preferred inbox, reverted. Error:', error);
+      throw error;
+    }
+  },
 };
 
 export default actions;

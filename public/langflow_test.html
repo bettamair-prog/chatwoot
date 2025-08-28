@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Langflow Integration Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 50px auto; padding: 20px; }
+        .container { background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0; }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
+        .input-group { margin: 15px 0; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input, textarea, button { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #007bff; color: white; cursor: pointer; width: auto; }
+        button:hover { background: #0056b3; }
+        .response { white-space: pre-wrap; font-family: monospace; }
+        .loading { color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Langflow Integration Test</h1>
+    
+    <div class="container">
+        <h3>Test Translation API</h3>
+        <div class="input-group">
+            <label for="testText">Text to translate:</label>
+            <textarea id="testText" rows="3" placeholder="Enter text to translate...">Hello, how are you today? This is a test message.</textarea>
+        </div>
+        
+        <div class="input-group">
+            <label for="targetLang">Target Language:</label>
+            <input type="text" id="targetLang" value="ru" placeholder="ru">
+        </div>
+        
+        <button onclick="testTranslation()">🔄 Test Translation</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <div class="container">
+        <h3>Debug Information</h3>
+        <button onclick="getDebugInfo()">📊 Get Debug Info</button>
+        <div id="debugInfo"></div>
+    </div>
+
+    <script>
+        async function testTranslation() {
+            const text = document.getElementById('testText').value;
+            const targetLang = document.getElementById('targetLang').value;
+            const resultsDiv = document.getElementById('results');
+            
+            if (!text.trim()) {
+                alert('Please enter text to translate');
+                return;
+            }
+            
+            resultsDiv.innerHTML = '<div class="container loading">🔄 Testing translation...</div>';
+            
+            try {
+                // Get current account ID from URL or use 1 as default
+                const accountId = getAccountId();
+                
+                const response = await fetch(`/api/v1/accounts/${accountId}/integrations/langflow/test`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCSRFToken()
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        target_language: targetLang
+                    })
+                });
+                
+                const data = await response.json();
+                displayResults(data, response.ok);
+                
+            } catch (error) {
+                displayResults({ error: error.message }, false);
+            }
+        }
+        
+        function displayResults(data, success) {
+            const resultsDiv = document.getElementById('results');
+            const containerClass = success && data.success ? 'success' : 'error';
+            
+            let html = `<div class="container ${containerClass}">`;
+            html += `<h3>${success && data.success ? '✅' : '❌'} Translation Result</h3>`;
+            
+            if (data.success) {
+                html += `<p><strong>Original:</strong> ${data.original_text}</p>`;
+                html += `<p><strong>Translated:</strong> ${data.translated_text || 'No translation returned'}</p>`;
+            }
+            
+            if (data.error) {
+                html += `<p><strong>Error:</strong> ${data.error}</p>`;
+            }
+            
+            if (data.debug_info) {
+                html += `<p><strong>Hooks found:</strong> ${data.debug_info.hooks_count}</p>`;
+                html += `<p><strong>Translation hooks:</strong> ${data.debug_info.translation_hooks.join(', ') || 'None'}</p>`;
+            }
+            
+            html += `<details><summary>Raw Response</summary><pre class="response">${JSON.stringify(data, null, 2)}</pre></details>`;
+            html += '</div>';
+            
+            resultsDiv.innerHTML = html;
+        }
+        
+        async function getDebugInfo() {
+            const debugDiv = document.getElementById('debugInfo');
+            debugDiv.innerHTML = '<div class="loading">🔍 Getting debug info...</div>';
+            
+            try {
+                const accountId = getAccountId();
+                const response = await fetch(`/api/v1/accounts/${accountId}/integrations/langflow`);
+                const data = await response.json();
+                
+                debugDiv.innerHTML = `<pre class="response">${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                debugDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+            }
+        }
+        
+        function getAccountId() {
+            // Try to get account ID from current URL
+            const match = window.location.pathname.match(/\/accounts\/(\d+)/);
+            return match ? match[1] : '1'; // Default to 1 if not found
+        }
+        
+        function getCSRFToken() {
+            const token = document.querySelector('meta[name="csrf-token"]');
+            return token ? token.getAttribute('content') : '';
+        }
+        
+        // Auto-load debug info on page load
+        window.addEventListener('load', getDebugInfo);
+    </script>
+</body>
+</html>

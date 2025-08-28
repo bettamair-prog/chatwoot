@@ -29,6 +29,23 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   def create
     ActiveRecord::Base.transaction do
       channel = create_channel
+      # Ensure API inbox subtype (api_medium) is persisted even if nested params were filtered
+      if channel.is_a?(Channel::Api)
+        begin
+          raw_params = params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h : params
+          api_medium = raw_params.dig('channel', 'additional_attributes', 'api_medium') ||
+                       raw_params.dig(:channel, :additional_attributes, :api_medium) ||
+                       raw_params.dig('additional_attributes', 'api_medium') ||
+                       raw_params.dig(:additional_attributes, :api_medium)
+          if api_medium.present?
+            channel.additional_attributes ||= {}
+            channel.additional_attributes['api_medium'] = api_medium
+            channel.save! if channel.changed?
+          end
+        rescue StandardError
+          # no-op: never block inbox creation on subtype extraction
+        end
+      end
       @inbox = Current.account.inboxes.build(
         {
           name: inbox_name(channel),

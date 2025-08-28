@@ -56,12 +56,7 @@ export default {
     modal-type="right-aligned"
   >
     <div class="flex flex-col h-auto overflow-auto">
-      <woot-modal-header
-        :header-title="`${$t('EDIT_CONTACT.TITLE')} - ${
-          contact.name || contact.email
-        }`"
-        :header-content="$t('EDIT_CONTACT.DESC')"
-      />
+  <woot-modal-header :header-title="$t('EDIT_CONTACT.TITLE')" />
       <ContactForm
         :contact="contact"
         :in-progress="uiFlags.isUpdating"

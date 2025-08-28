@@ -31,6 +31,14 @@ export default {
       whatsAppInboxAPIKey: '',
     };
   },
+  computed: {
+    apiMediumLabel() {
+      const medium = this.inbox?.additional_attributes?.api_medium || 'standard';
+      if (medium === 'whatsapp') return 'WhatsApp';
+      if (medium === 'wallapop') return 'Wallapop';
+      return 'Standard';
+    },
+  },
   validations: {
     whatsAppInboxAPIKey: { required },
   },
@@ -152,6 +160,10 @@ export default {
     </div>
   </div>
   <div v-else-if="isAPIInbox" class="mx-8">
+    <SettingsSection :title="'Chanel Type'">
+      <div class="text-sm font-medium">{{ apiMediumLabel }}</div>
+    </SettingsSection>
+
     <SettingsSection
       :title="$t('INBOX_MGMT.SETTINGS_POPUP.INBOX_IDENTIFIER')"
       :sub-title="$t('INBOX_MGMT.SETTINGS_POPUP.INBOX_IDENTIFIER_SUB_TEXT')"

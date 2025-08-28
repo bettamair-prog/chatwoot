@@ -26,6 +26,7 @@ class Integrations::Hook < ApplicationRecord
   validates :inbox_id, presence: true, if: -> { hook_type == 'inbox' }
   validate :validate_settings_json_schema
   validate :ensure_feature_enabled
+  validate :validate_unique_endpoint_type_for_langflow
   validates :app_id, uniqueness: { scope: [:account_id], unless: -> { app.present? && app.params[:allow_multiple_hooks].present? } }
 
   # TODO: This seems to be only used for slack at the moment
@@ -57,6 +58,10 @@ class Integrations::Hook < ApplicationRecord
     app_id == 'notion'
   end
 
+  def langflow?
+    app_id == 'langflow'
+  end
+
   def disable
     update(status: 'disabled')
   end
@@ -65,6 +70,8 @@ class Integrations::Hook < ApplicationRecord
     case app_id
     when 'openai'
       Integrations::Openai::ProcessorService.new(hook: self, event: event).perform if app_id == 'openai'
+    when 'langflow'
+      Integrations::Langflow::ProcessorService.new(hook: self, event: event).perform if app_id == 'langflow'
     else
       { error: 'No processor found' }
     end
@@ -93,6 +100,23 @@ class Integrations::Hook < ApplicationRecord
     return if app.blank? || app.params[:settings_json_schema].blank?
 
     errors.add(:settings, ': Invalid settings data') unless JSONSchemer.schema(app.params[:settings_json_schema]).valid?(settings)
+  end
+
+  def validate_unique_endpoint_type_for_langflow
+    return unless app_id == 'langflow'
+    return unless settings&.dig('endpoint_type').present?
+
+    endpoint_type = settings['endpoint_type']
+    
+    # Find existing hooks with the same endpoint_type (excluding current record if updating)
+    existing_hooks = account.hooks.where(app_id: 'langflow')
+                                  .where("settings ->> 'endpoint_type' = ?", endpoint_type)
+    
+    existing_hooks = existing_hooks.where.not(id: id) if persisted?
+    
+    if existing_hooks.exists?
+      errors.add(:settings, ": Endpoint type '#{endpoint_type}' already exists. Each endpoint type can only be configured once.")
+    end
   end
 
   def trigger_setup_if_crm

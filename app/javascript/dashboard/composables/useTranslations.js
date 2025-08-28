@@ -14,8 +14,16 @@ export function useTranslations(contentAttributes) {
 
   const translationContent = computed(() => {
     if (!hasTranslations.value) return null;
-    const translations = contentAttributes.value.translations;
-    return translations[Object.keys(translations)[0]];
+    const translations = contentAttributes.value.translations || {};
+    // Prefer Russian if present to ensure deterministic behavior, else fall back to English, else first available
+    if (typeof translations.ru === 'string' && translations.ru.length > 0) {
+      return translations.ru;
+    }
+    if (typeof translations.en === 'string' && translations.en.length > 0) {
+      return translations.en;
+    }
+    const keys = Object.keys(translations);
+    return keys.length ? translations[keys[0]] : null;
   });
 
   return { hasTranslations, translationContent };

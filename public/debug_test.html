@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Langflow Test</title>
+</head>
+<body>
+    <h1>🧪 Langflow Direct Test</h1>
+    
+    <div>
+        <h3>Test Message Translation</h3>
+        <p>Open browser console (F12) and run:</p>
+        <pre>
+// Test the translation endpoint directly
+fetch('/api/v1/accounts/1/conversations/messages/849/translate_langflow', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+    },
+    body: JSON.stringify({
+        target_language: 'ru'
+    })
+})
+.then(response => {
+    console.log('Status:', response.status);
+    return response.json();
+})
+.then(data => {
+    console.log('Response:', data);
+})
+.catch(error => {
+    console.error('Error:', error);
+});
+        </pre>
+    </div>
+
+    <div>
+        <h3>Check Available Routes</h3>
+        <button onclick="checkRoutes()">Check Routes</button>
+        <div id="routeResults"></div>
+    </div>
+
+    <script>
+        function checkRoutes() {
+            // Try different message IDs and endpoints
+            const tests = [
+                '/api/v1/accounts/1/conversations/messages',
+                '/api/v1/accounts/1/conversations',
+                '/api/v1/accounts/1/integrations/langflow'
+            ];
+            
+            tests.forEach(async (url) => {
+                try {
+                    const response = await fetch(url);
+                    console.log(`${url}: ${response.status}`);
+                } catch (error) {
+                    console.log(`${url}: Error - ${error.message}`);
+                }
+            });
+        }
+        
+        // Auto-check on load
+        console.log('🧪 Langflow Test Page Loaded');
+        console.log('Try running the fetch command above in console');
+    </script>
+</body>
+</html>

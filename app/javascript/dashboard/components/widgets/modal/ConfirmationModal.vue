@@ -24,6 +24,14 @@ export default {
       type: String,
       default: 'No',
     },
+    confirmColor: {
+      type: String,
+      default: 'blue',
+    },
+    messagePreview: {
+      type: String,
+      default: '',
+    },
   },
   data: () => ({
     show: false,
@@ -56,9 +64,12 @@ export default {
   <Modal v-model:show="show" :on-close="cancel">
     <div class="h-auto overflow-auto flex flex-col">
       <woot-modal-header :header-title="title" :header-content="description" />
+  <div v-if="messagePreview" class="px-8 -mt-2">
+        <div class="mt-2 text-lg font-semibold whitespace-pre-wrap break-words text-n-slate-12">{{ messagePreview }}</div>
+      </div>
       <div class="flex flex-row justify-end gap-2 py-4 px-6 w-full">
         <NextButton faded type="reset" :label="cancelLabel" @click="cancel" />
-        <NextButton type="submit" :label="confirmLabel" @click="confirm" />
+  <NextButton type="submit" :color="confirmColor" :label="confirmLabel" @click="confirm" />
       </div>
     </div>
   </Modal>

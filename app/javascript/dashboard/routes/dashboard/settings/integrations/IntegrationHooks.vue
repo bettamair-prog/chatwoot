@@ -2,16 +2,23 @@
 import { isEmptyObject } from '../../../../helper/commons';
 import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
+import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import { useIntegrationHook } from 'dashboard/composables/useIntegrationHook';
 import NewHook from './NewHook.vue';
+import EditHook from './EditHook.vue';
 import SingleIntegrationHooks from './SingleIntegrationHooks.vue';
 import MultipleIntegrationHooks from './MultipleIntegrationHooks.vue';
+import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
+import NextButton from 'dashboard/components-next/button/Button.vue';
 
 export default {
   components: {
     NewHook,
+  EditHook,
     SingleIntegrationHooks,
     MultipleIntegrationHooks,
+  BaseSettingsHeader,
+  NextButton,
   },
   props: {
     integrationId: {
@@ -40,6 +47,7 @@ export default {
       loading: {},
       showAddHookModal: false,
       showDeleteConfirmationPopup: false,
+      showEditHookModal: false,
       selectedHook: {},
       alertMessage: '',
     };
@@ -48,6 +56,12 @@ export default {
     ...mapGetters({ uiFlags: 'integrations/getUIFlags' }),
     showIntegrationHooks() {
       return !this.uiFlags.isFetching && !isEmptyObject(this.integration);
+    },
+    hasConnectedHooks() {
+      return this.integration?.hooks && this.integration.hooks.length > 0;
+    },
+    firstHook() {
+      return this.hasConnectedHooks ? this.integration.hooks[0] : null;
     },
     showAddButton() {
       return this.showIntegrationHooks && this.isIntegrationMultiple;
@@ -75,8 +89,13 @@ export default {
     openAddHookModal() {
       this.showAddHookModal = true;
     },
-    hideAddHookModal() {
-      this.showAddHookModal = false;
+    openEditHookModal(hook) {
+      this.selectedHook = hook;
+      this.showEditHookModal = true;
+    },
+    hideEditHookModal() {
+      this.showEditHookModal = false;
+      this.selectedHook = {};
     },
     openDeletePopup(response) {
       this.showDeleteConfirmationPopup = true;
@@ -115,14 +134,28 @@ export default {
           :integration-id="integrationId"
           :show-add-button="showAddButton"
           @add="openAddHookModal"
+          @edit="openEditHookModal"
           @delete="openDeletePopup"
         />
       </div>
 
       <div v-if="isIntegrationSingle">
+        <BaseSettingsHeader
+          :title="integration.name"
+          :description="
+            $t(
+              `INTEGRATION_APPS.SIDEBAR_DESCRIPTION.${integration.name.toUpperCase()}`,
+              { installationName: $store.getters['globalConfig/get'].installationName }
+            )
+          "
+          :feature-name="integrationId"
+          :back-button-label="$t('INTEGRATION_SETTINGS.HEADER')"
+        >
+        </BaseSettingsHeader>
         <SingleIntegrationHooks
           :integration-id="integrationId"
           @add="openAddHookModal"
+          @edit="openEditHookModal"
           @delete="openDeletePopup"
         />
       </div>
@@ -130,6 +163,14 @@ export default {
 
     <woot-modal v-model:show="showAddHookModal" :on-close="hideAddHookModal">
       <NewHook :integration-id="integrationId" @close="hideAddHookModal" />
+    </woot-modal>
+
+    <woot-modal v-model:show="showEditHookModal" :on-close="hideEditHookModal">
+      <EditHook
+        :integration-id="integrationId"
+        :hook="selectedHook"
+        @close="hideEditHookModal"
+      />
     </woot-modal>
 
     <woot-delete-modal

@@ -33,6 +33,11 @@ class Channel::Api < ApplicationRecord
     'API'
   end
 
+  # Convenience helpers for subtype
+  def api_medium
+    (additional_attributes || {})['api_medium'] || 'standard'
+  end
+
   private
 
   def ensure_valid_agent_reply_time_window

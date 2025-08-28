@@ -1,18 +1,21 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import { useElementSize } from '@vueuse/core';
 import BackButton from '../BackButton.vue';
 import InboxName from '../InboxName.vue';
+import MergedInboxNames from '../MergedInboxNames.vue';
 import MoreActions from './MoreActions.vue';
 import Thumbnail from '../Thumbnail.vue';
 import SLACardLabel from './components/SLACardLabel.vue';
+import { useUISettings } from 'dashboard/composables/useUISettings';
 import wootConstants from 'dashboard/constants/globals';
 import { conversationListPageURL } from 'dashboard/helper/URLHelper';
 import { snoozedReopenTime } from 'dashboard/helper/snoozeHelpers';
 import { useInbox } from 'dashboard/composables/useInbox';
 import { useI18n } from 'vue-i18n';
+import Button from 'shared/components/Button.vue';
 
 const props = defineProps({
   chat: {
@@ -27,6 +30,7 @@ const props = defineProps({
 
 const { t } = useI18n();
 const store = useStore();
+const { uiSettings, updateUISettings } = useUISettings();
 const route = useRoute();
 const conversationHeader = ref(null);
 const { width } = useElementSize(conversationHeader);
@@ -90,6 +94,106 @@ const hasMultipleInboxes = computed(
 );
 
 const hasSlaPolicyId = computed(() => props.chat?.sla_policy_id);
+
+// Support for merged conversations
+const isMergedConversation = computed(() => {
+  return props.chat?.meta?.is_merged || false;
+});
+
+const mergedChannels = computed(() => {
+  if (isMergedConversation.value && props.chat?.meta?.all_channels) {
+    return props.chat.meta.all_channels;
+  }
+  return [];
+});
+
+// UI: language toggle (ru vs original)
+const showRussianLocal = ref(false);
+const isTranslatingAll = ref(false);
+
+// Get the auto-translate status for current conversation
+const conversationAutoTranslateStatus = computed(() => {
+  if (!currentChat.value?.id) return false;
+  return store.getters['getConversationAutoTranslateStatus'](currentChat.value.id);
+});
+
+onMounted(() => {
+  // Use conversation-specific setting instead of global UI setting
+  showRussianLocal.value = conversationAutoTranslateStatus.value;
+});
+
+watch(conversationAutoTranslateStatus, (newStatus) => {
+  showRussianLocal.value = newStatus;
+});
+
+// Also watch for conversation changes to update the toggle status
+watch(() => currentChat.value?.id, () => {
+  if (currentChat.value?.id) {
+    showRussianLocal.value = conversationAutoTranslateStatus.value;
+  }
+});
+
+const onToggleRussian = async val => {
+  showRussianLocal.value = val;
+  
+  // Save the setting for this specific conversation
+  if (currentChat.value?.id) {
+    await store.dispatch('setConversationAutoTranslate', {
+      conversationId: currentChat.value.id,
+      autoTranslateEnabled: val
+    });
+  }
+};
+
+const onTranslateAll = async () => {
+  if (!currentChat.value?.id || isTranslatingAll.value) return;
+  
+  isTranslatingAll.value = true;
+  
+  try {
+    // Get all messages in the conversation
+    const conversation = store.getters.getSelectedChat;
+    if (!conversation || !conversation.messages) {
+      return;
+    }
+
+    const messages = conversation.messages || [];
+
+    // Filter messages that need translation (non-private, with content, no Russian translation)
+    const messagesToTranslate = messages.filter(message => {
+      const isPrivate = message.private === true;
+      const hasContent = typeof message.content === 'string' && message.content.trim().length > 0;
+      const hasRussianTranslation = message.translations && message.translations.ru;
+      
+      return !isPrivate && hasContent && !hasRussianTranslation;
+    });
+
+    if (messagesToTranslate.length === 0) {
+      return;
+    }
+
+    // Translate each message one by one using the same method as context menu
+    for (const message of messagesToTranslate) {
+      try {
+        const result = await store.dispatch('translateMessage', {
+          conversationId: currentChat.value.id,
+          messageId: message.id,
+          targetLanguage: 'ru',
+        });
+        
+        // Small delay between translations to avoid overwhelming the API
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } catch (error) {
+        console.error(`Failed to translate message ${message.id}:`, error);
+      }
+    }
+
+  } catch (error) {
+    console.error('Translation failed:', error);
+  } finally {
+    isTranslatingAll.value = false;
+  }
+};
 </script>
 
 <template>
@@ -133,7 +237,16 @@ const hasSlaPolicyId = computed(() => props.chat?.sla_policy_id);
         <div
           class="flex items-center gap-2 overflow-hidden text-xs conversation--header--actions text-ellipsis whitespace-nowrap"
         >
-          <InboxName v-if="hasMultipleInboxes" :inbox="inbox" class="!mx-0" />
+          <MergedInboxNames 
+            v-if="hasMultipleInboxes && isMergedConversation && mergedChannels.length > 0" 
+            :channels="mergedChannels" 
+            class="!mx-0" 
+          />
+          <InboxName 
+            v-else-if="hasMultipleInboxes && !isMergedConversation" 
+            :inbox="inbox" 
+            class="!mx-0" 
+          />
           <span v-if="isSnoozed" class="font-medium text-n-amber-10">
             {{ snoozedDisplayText }}
           </span>
@@ -151,6 +264,27 @@ const hasSlaPolicyId = computed(() => props.chat?.sla_policy_id);
         class="hidden md:flex"
       />
       <MoreActions :conversation-id="currentChat.id" />
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-n-slate-11">RU</span>
+        <woot-switch
+          id="ru-translation-toggle"
+          :model-value="showRussianLocal"
+          class="flex-shrink-0"
+          @input="onToggleRussian"
+        />
+        <Button
+          :disabled="isTranslatingAll || !currentChat.id"
+          @click="onTranslateAll"
+          class="!px-0 !py-0"
+          v-tooltip="isTranslatingAll ? 'Переводим...' : 'Перевести все'"
+        >
+          <fluent-icon 
+            :icon="isTranslatingAll ? 'arrow-clockwise' : 'globe'" 
+            size="16" 
+            :class="{ 'animate-spin': isTranslatingAll }"
+          />
+        </Button>
+      </div>
     </div>
   </div>
 </template>

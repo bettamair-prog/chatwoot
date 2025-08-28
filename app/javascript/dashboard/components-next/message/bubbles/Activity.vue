@@ -4,11 +4,15 @@ import { messageTimestamp } from 'shared/helpers/timeHelper';
 import BaseBubble from './Base.vue';
 import { useMessageContext } from '../provider.js';
 
-const { content, createdAt } = useMessageContext();
+const { content, createdAt, contentAttributes } = useMessageContext();
 
-const readableTime = computed(() =>
-  messageTimestamp(createdAt.value, 'LLL d, h:mm a')
-);
+const readableTime = computed(() => {
+  // Use external_created_at from content_attributes if available (from external APIs like Wallapop)
+  const externalCreatedAt = contentAttributes.value?.external_created_at;
+  const timeToUse = externalCreatedAt ? new Date(externalCreatedAt).getTime() : createdAt.value;
+  
+  return messageTimestamp(timeToUse, 'LLL d, h:mm a');
+});
 </script>
 
 <template>

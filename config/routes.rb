@@ -105,11 +105,15 @@ Rails.application.routes.draw do
               get :search
               post :filter
             end
+            member do
+              patch :set_preferred_inbox
+            end
             scope module: :conversations do
               resources :messages, only: [:index, :create, :destroy, :update] do
                 member do
                   post :translate
                   post :retry
+                  post :execute_langflow, to: 'messages/langflow_executions#create'
                 end
               end
               resources :assignments, only: [:create]
@@ -125,6 +129,7 @@ Rails.application.routes.draw do
               post :toggle_status
               post :toggle_priority
               post :toggle_typing_status
+              post :toggle_auto_translate
               post :update_last_seen
               post :unread
               post :custom_attributes
@@ -273,6 +278,16 @@ Rails.application.routes.draw do
                 get :search_issue
                 get :linked_issues
               end
+            end
+            resources :langflow, controller: 'langflow', only: [:create, :show, :update, :destroy] do
+              collection do
+                get :auto_translate_settings
+                post :execute
+                post :transcribe_audio
+              end
+            end
+            namespace :langflow do
+              post :test, to: 'langflow_test#test'
             end
             resource :notion, controller: 'notion', only: [] do
               collection do

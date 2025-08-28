@@ -6,6 +6,7 @@ import MessagePreview from './MessagePreview.vue';
 import router from '../../../routes';
 import { frontendURL, conversationUrl } from '../../../helper/URLHelper';
 import InboxName from '../InboxName.vue';
+import MergedInboxName from '../MergedInboxName.vue';
 import inboxMixin from 'shared/mixins/inboxMixin';
 import ConversationContextMenu from './contextMenu/Index.vue';
 import TimeAgo from 'dashboard/components/ui/TimeAgo.vue';
@@ -18,6 +19,7 @@ export default {
   components: {
     CardLabels,
     InboxName,
+    MergedInboxName,
     Thumbnail,
     ConversationContextMenu,
     TimeAgo,
@@ -147,6 +149,16 @@ export default {
     inboxName() {
       const stateInbox = this.inbox;
       return stateInbox.name || '';
+    },
+    isMergedConversation() {
+      return this.chat?.meta?.is_merged || false;
+    },
+    mergedInboxNames() {
+      if (this.isMergedConversation && this.chat?.meta?.all_channels) {
+  // Display channel names without commas
+  return this.chat.meta.all_channels.map(channel => channel.name).join(' ');
+      }
+      return this.inboxName;
     },
     hasSlaPolicyId() {
       return this.chat?.sla_policy_id;
@@ -290,7 +302,14 @@ export default {
       class="px-0 py-3 border-b group-hover:border-transparent flex-1 border-n-slate-3 w-[calc(100%-40px)]"
     >
       <div class="flex justify-between conversation-card--meta">
-        <InboxName v-if="showInboxName" :inbox="inbox" />
+        <MergedInboxName 
+          v-if="showInboxName && isMergedConversation" 
+          :channels="chat.meta.all_channels || []" 
+        />
+        <InboxName 
+          v-else-if="showInboxName" 
+          :inbox="inbox" 
+        />
         <div class="flex gap-2 ml-2 rtl:mr-2 rtl:ml-0">
           <span
             v-if="showAssignee && assignee.name"

@@ -35,6 +35,16 @@
         "BUTTON_TEXT": "Delete"
       }
     },
+    "EDIT": {
+      "BUTTON_TEXT": "Edit",
+      "FORM": {
+        "SUBMIT": "Update"
+      },
+      "API": {
+        "SUCCESS_MESSAGE": "Integration hook updated successfully",
+        "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later"
+      }
+    },
     "ADD": {
       "FORM": {
         "INBOX": {

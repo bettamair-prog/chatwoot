@@ -1,8 +1,6 @@
 <script setup>
 import { computed } from 'vue';
 
-import MessageMeta from '../MessageMeta.vue';
-
 import { emitter } from 'shared/helpers/mitt';
 import { useMessageContext } from '../provider.js';
 import { useI18n } from 'vue-i18n';
@@ -101,16 +99,5 @@ const replyToPreview = computed(() => {
       </span>
     </div>
     <slot />
-    <MessageMeta
-      v-if="!shouldGroupWithNext && variant !== MESSAGE_VARIANTS.ACTIVITY"
-      :class="[
-        flexOrientationClass,
-        variant === MESSAGE_VARIANTS.EMAIL ? 'px-3 pb-3' : '',
-        variant === MESSAGE_VARIANTS.PRIVATE
-          ? 'text-n-amber-12/50'
-          : 'text-n-slate-11',
-      ]"
-      class="mt-2"
-    />
   </div>
 </template>

@@ -10,7 +10,7 @@ const props = defineProps({
   },
 });
 
-defineEmits(['add', 'delete']);
+defineEmits(['add', 'delete', 'edit']);
 
 const { integration, hasConnectedHooks } = useIntegrationHook(
   props.integrationId
@@ -40,24 +40,29 @@ const { integration, hasConnectedHooks } = useIntegrationHook(
           {{ integration.description }}
         </p>
       </div>
-      <div class="flex justify-center items-center mb-0 w-[15%]">
-        <div v-if="hasConnectedHooks">
-          <div @click="$emit('delete', integration.hooks[0])">
-            <Button
-              ruby
-              faded
-              :label="$t('INTEGRATION_APPS.DISCONNECT.BUTTON_TEXT')"
-            />
-          </div>
-        </div>
-        <div v-else>
+  <div class="flex justify-center items-center mb-0 w-[15%] gap-2">
+        <template v-if="hasConnectedHooks">
+          <Button
+            slate
+            faded
+            :label="$t('INTEGRATION_APPS.EDIT.BUTTON_TEXT')"
+            @click="$emit('edit', integration.hooks[0])"
+          />
+          <Button
+            ruby
+            faded
+            :label="$t('INTEGRATION_APPS.DISCONNECT.BUTTON_TEXT')"
+            @click="$emit('delete', integration.hooks[0])"
+          />
+        </template>
+        <template v-else>
           <Button
             blue
             faded
             :label="$t('INTEGRATION_APPS.CONNECT.BUTTON_TEXT')"
             @click="$emit('add')"
           />
-        </div>
+        </template>
       </div>
     </div>
   </div>

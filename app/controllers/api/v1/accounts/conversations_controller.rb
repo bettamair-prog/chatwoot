@@ -34,7 +34,16 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
                                 .per(ATTACHMENT_RESULTS_PER_PAGE)
   end
 
-  def show; end
+  def show
+    begin
+      # Light-touch: annotate conversation with merged flags if applicable so partial can render hints
+      if contact_has_multiple_inboxes?(@conversation)
+        annotate_conversation_as_merged!(@conversation)
+      end
+    rescue StandardError => e
+      Rails.logger.warn "[ConversationsController#show] merge annotation failed: #{e.message}"
+    end
+  end
 
   def create
     ActiveRecord::Base.transaction do
@@ -45,6 +54,26 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
 
   def update
     @conversation.update!(permitted_update_params)
+  end
+
+  def set_preferred_inbox
+    preferred_inbox_id = params[:preferred_inbox_id]
+    
+    if preferred_inbox_id.present?
+      # Validate that the inbox exists and belongs to the account
+      inbox = current_account.inboxes.find_by(id: preferred_inbox_id)
+      return render json: { error: 'Invalid inbox' }, status: :unprocessable_entity unless inbox
+      
+      # Validate that the contact has access to this inbox
+      available_inbox_ids = @conversation.contact.available_inboxes_for_contact.pluck(:id)
+      return render json: { error: 'Contact does not have access to this inbox' }, status: :unprocessable_entity unless available_inbox_ids.include?(inbox.id)
+      
+      @conversation.update!(preferred_inbox_id: preferred_inbox_id)
+    else
+      @conversation.update!(preferred_inbox_id: nil)
+    end
+    
+    render json: { preferred_inbox_id: @conversation.preferred_inbox_id }
   end
 
   def filter
@@ -107,6 +136,18 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     typing_status_manager = ::Conversations::TypingStatusManager.new(@conversation, current_user, params)
     typing_status_manager.toggle_typing_status
     head :ok
+  end
+
+  def toggle_auto_translate
+    @conversation.auto_translate_enabled = params[:auto_translate_enabled]
+    @conversation.auto_translate_language = params[:auto_translate_language] if params[:auto_translate_language].present?
+    @conversation.save!
+    render json: { 
+      auto_translate_enabled: @conversation.auto_translate_enabled?,
+      auto_translate_language: @conversation.auto_translate_language
+    }
+  rescue StandardError => e
+    render json: { error: e.message }, status: :unprocessable_entity
   end
 
   def update_last_seen
@@ -205,6 +246,24 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
 
   def assignee?
     @conversation.assignee_id? && Current.user == @conversation.assignee
+  end
+
+  # ---- merged helpers ----
+  def contact_has_multiple_inboxes?(conversation)
+    contact = conversation.contact
+    return false unless contact
+    contact.contact_inboxes.joins(:inbox).where(inboxes: { account_id: conversation.account_id }).count > 1
+  end
+
+  def annotate_conversation_as_merged!(conversation)
+    contact = conversation.contact
+    inbox_ids = contact.contact_inboxes.joins(:inbox).where(inboxes: { account_id: conversation.account_id }).pluck(:inbox_id).uniq
+    conversation.define_singleton_method(:is_merged) { true }
+    conversation.define_singleton_method(:merged_inbox_ids) { inbox_ids }
+    all_conversations = Conversation.where(contact_id: contact.id, account_id: conversation.account_id)
+    conversation.define_singleton_method(:merged_conversations) { all_conversations.to_a }
+    total_unread = all_conversations.sum { |c| c.unread_incoming_messages.count }
+    conversation.define_singleton_method(:unread_count) { total_unread }
   end
 end
 

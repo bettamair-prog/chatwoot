@@ -1,5 +1,6 @@
 <script setup>
 import { computed, useTemplateRef, ref, onMounted } from 'vue';
+import { useStore } from 'vuex';
 import { Letter } from 'vue-letter';
 import { allowedCssProperties } from 'lettersanitizer';
 
@@ -9,19 +10,26 @@ import BaseBubble from 'next/message/bubbles/Base.vue';
 import FormattedContent from 'next/message/bubbles/Text/FormattedContent.vue';
 import AttachmentChips from 'next/message/chips/AttachmentChips.vue';
 import EmailMeta from './EmailMeta.vue';
-import TranslationToggle from 'dashboard/components-next/message/TranslationToggle.vue';
 
 import { useMessageContext } from '../../provider.js';
 import { MESSAGE_TYPES } from 'next/message/constants.js';
 import { useTranslations } from 'dashboard/composables/useTranslations';
 
-const { content, contentAttributes, attachments, messageType } =
+const { content, contentAttributes, attachments, messageType, conversationId } =
   useMessageContext();
+
+const store = useStore();
 
 const isExpandable = ref(false);
 const isExpanded = ref(false);
 const showQuotedMessage = ref(false);
-const renderOriginal = ref(false);
+
+// Use conversation-specific auto-translate setting instead of global UI setting
+const conversationAutoTranslateStatus = computed(() => {
+  if (!conversationId?.value) return false;
+  return store.getters['getConversationAutoTranslateStatus'](conversationId.value);
+});
+
 const contentContainer = useTemplateRef('contentContainer');
 
 onMounted(() => {
@@ -47,29 +55,29 @@ const originalEmailHtml = computed(
 );
 
 const messageContent = computed(() => {
-  // If translations exist and we're showing translations (not original)
-  if (hasTranslations.value && !renderOriginal.value) {
+  // If auto-translate is enabled for this conversation and translations exist, show translated
+  if (conversationAutoTranslateStatus.value && hasTranslations.value) {
     return translationContent.value;
   }
-  // Otherwise show original content
+  // Otherwise show original
   return content.value;
 });
 
 const textToShow = computed(() => {
-  // If translations exist and we're showing translations (not original)
-  if (hasTranslations.value && !renderOriginal.value) {
+  // If auto-translate is enabled for this conversation and translations exist, show translated
+  if (conversationAutoTranslateStatus.value && hasTranslations.value) {
     return translationContent.value;
   }
-  // Otherwise show original text
+  // Otherwise show original
   return originalEmailText.value;
 });
 
 const fullHTML = computed(() => {
-  // If translations exist and we're showing translations (not original)
-  if (hasTranslations.value && !renderOriginal.value) {
+  // If auto-translate is enabled for this conversation and translations exist, show translated
+  if (conversationAutoTranslateStatus.value && hasTranslations.value) {
     return translationContent.value;
   }
-  // Otherwise show original HTML
+  // Otherwise show original
   return originalEmailHtml.value;
 });
 
@@ -84,14 +92,13 @@ const hasQuotedMessage = computed(() =>
 // Ensure unique keys for <Letter> when toggling between original and translated views.
 // This forces Vue to re-render the component and update content correctly.
 const translationKeySuffix = computed(() => {
-  if (renderOriginal.value) return 'original';
-  if (hasTranslations.value) return 'translated';
+  if (conversationAutoTranslateStatus.value && hasTranslations.value) {
+    return 'translated';
+  }
   return 'original';
 });
 
-const handleSeeOriginal = () => {
-  renderOriginal.value = !renderOriginal.value;
-};
+// No per-message toggle; header switch controls renderOriginal
 </script>
 
 <template>
@@ -119,7 +126,13 @@ const handleSeeOriginal = () => {
       >
         <div
           v-if="isExpandable && !isExpanded"
-          class="absolute left-0 right-0 bottom-0 h-40 px-8 flex items-end bg-gradient-to-t from-n-slate-4 via-n-slate-4 via-20% to-transparent"
+          class="absolute left-0 right-0 bottom-0 h-40 px-8 flex items-end"
+          :class="{
+            'bg-gradient-to-t from-n-slate-4 via-n-slate-4 via-20% to-transparent':
+              isIncoming,
+            'bg-gradient-to-t from-n-solid-blue via-n-solid-blue via-20% to-transparent':
+              isOutgoing,
+          }"
         >
           <button
             class="text-n-slate-12 py-2 px-8 mx-auto text-center flex items-center gap-2"
@@ -181,12 +194,7 @@ const handleSeeOriginal = () => {
         </button>
       </div>
     </section>
-    <TranslationToggle
-      v-if="hasTranslations"
-      class="py-2 px-3"
-      :showing-original="renderOriginal"
-      @toggle="handleSeeOriginal"
-    />
+  <!-- Per-message translation toggle removed. Header RU switch is the single control. -->
     <section
       v-if="Array.isArray(attachments) && attachments.length"
       class="px-4 pb-4 space-y-2"

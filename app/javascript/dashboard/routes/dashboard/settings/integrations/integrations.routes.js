@@ -92,6 +92,14 @@ export default {
           props: route => ({ code: route.query.code }),
         },
         {
+          path: 'langflow',
+          name: 'settings_integrations_langflow',
+          component: () => import('./Langflow.vue'),
+          meta: {
+            permissions: ['administrator'],
+          },
+        },
+        {
           path: 'notion',
           name: 'settings_integrations_notion',
           component: Notion,

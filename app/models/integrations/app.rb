@@ -60,6 +60,8 @@ class Integrations::App
       account.feature_enabled?('crm_integration')
     when 'notion'
       notion_enabled?(account)
+    when 'langflow'
+      true # Langflow is always available as it's self-configured
     else
       true
     end

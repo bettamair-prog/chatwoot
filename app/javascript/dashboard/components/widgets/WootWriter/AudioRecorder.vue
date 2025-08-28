@@ -63,10 +63,11 @@ const initWaveSurfer = () => {
 
   record.value.on('record-end', async blob => {
     const audioUrl = URL.createObjectURL(blob);
-    const audioBlob = await convertAudio(blob, props.audioRecordFormat);
-    const fileName = `${getUuid()}.mp3`;
+    // Convert directly to WAV for voice-to-text compatibility
+    const audioBlob = await convertAudio(blob, 'audio/wav');
+    const fileName = `${getUuid()}.wav`;
     const file = new File([audioBlob], fileName, {
-      type: props.audioRecordFormat,
+      type: 'audio/wav',
     });
     wavesurfer.value.load(audioUrl);
     emit('finishRecord', {

@@ -37,15 +37,39 @@ class ConversationFinder
   end
 
   def perform
+    Rails.logger.info "[ConversationFinder] Starting perform with params: #{params.inspect}"
+    
     set_up
+
+  # If the view is filtered by a specific inbox, expand the set to include
+  # other conversations of the same contacts (within permitted inboxes), so
+  # the merge step can build a single merged thread per contact.
+  expand_with_contact_conversations_if_inbox_filtered
 
     mine_count, unassigned_count, all_count, = set_count_for_all_conversations
     assigned_count = all_count - unassigned_count
 
     filter_by_assignee_type
 
+    Rails.logger.info "[ConversationFinder] Before merge: #{conversations.count} conversations"
+    Rails.logger.info "[ConversationFinder] Conversations IDs: #{conversations.pluck(:id, :contact_id)}"
+
+    # Применяем объединение разговоров по контактам, если не передан параметр disable_merge
+    final_conversations = conversations
+    if params[:disable_conversation_merge] != 'true'
+      Rails.logger.info "[ConversationFinder] Applying conversation merge"
+      final_conversations = ConversationMergeService.new(final_conversations, current_account).perform
+      Rails.logger.info "[ConversationFinder] After merge: #{final_conversations.count} conversations"
+  # Normalize inbox_id for merged conversations within inbox-scoped views
+  normalize_merged_conversations_inbox!(final_conversations)
+    else
+      Rails.logger.info "[ConversationFinder] Skipping conversation merge (disabled)"
+  # Even when merge is disabled, annotate conversations with merged hints to keep UI consistent
+  final_conversations = annotate_merged_hints(final_conversations)
+    end
+
     {
-      conversations: conversations,
+      conversations: final_conversations,
       count: {
         mine_count: mine_count,
         assigned_count: assigned_count,
@@ -104,6 +128,34 @@ class ConversationFinder
     ).perform
     filter_by_conversation_type if params[:conversation_type]
     @conversations
+  end
+
+  # When an inbox filter is applied, include all conversations for the same
+  # contacts across permitted inboxes to enable merged view in any inbox tab.
+  def expand_with_contact_conversations_if_inbox_filtered
+    return unless params[:inbox_id].present?
+    return if @conversations.blank?
+
+    begin
+      contact_ids = @conversations.pluck(:contact_id).uniq
+      permitted_inbox_ids = @current_user.assigned_inboxes.pluck(:id)
+      extra_ids = current_account.conversations.where(
+        contact_id: contact_ids,
+        inbox_id: permitted_inbox_ids
+      ).pluck(:id)
+
+      combined_ids = (@conversations.pluck(:id) + extra_ids).uniq
+      @conversations = current_account.conversations.where(id: combined_ids)
+
+      # Re-apply permission filter to be safe
+      @conversations = Conversations::PermissionFilterService.new(
+        @conversations,
+        current_user,
+        current_account
+      ).perform
+    rescue StandardError => e
+      Rails.logger.warn "[ConversationFinder] expand_with_contact_conversations_if_inbox_filtered failed: #{e.message}"
+    end
   end
 
   def filter_by_assignee_type
@@ -194,6 +246,42 @@ class ConversationFinder
       @conversations.where('conversations.updated_at > ?', Time.zone.now - params[:updated_within].to_i.seconds)
     else
       @conversations.page(current_page).per(ENV.fetch('CONVERSATION_RESULTS_PER_PAGE', '25').to_i)
+    end
+  end
+
+  def annotate_merged_hints(records)
+    records.map do |conv|
+      begin
+        ci_ids = conv.contact.contact_inboxes.joins(:inbox).where(inboxes: { account_id: conv.account_id }).pluck(:inbox_id).uniq
+        if ci_ids.length > 1
+          conv.define_singleton_method(:is_merged) { true }
+          conv.define_singleton_method(:merged_inbox_ids) { ci_ids }
+        end
+      rescue StandardError
+        # ignore
+      end
+      conv
+    end
+  end
+
+  # For inbox-filtered lists, make sure merged conversations report the filtered inbox_id
+  # so the frontend's client-side inbox filter doesn't drop them.
+  def normalize_merged_conversations_inbox!(records)
+    return unless params[:inbox_id].present?
+    requested_inbox_id = params[:inbox_id].to_i
+    records.each do |conv|
+      next unless conv.respond_to?(:is_merged) && conv.is_merged
+      begin
+        inbox_ids = if conv.respond_to?(:merged_inbox_ids)
+          conv.merged_inbox_ids
+        else
+          conv.contact.contact_inboxes.joins(:inbox).where(inboxes: { account_id: conv.account_id }).pluck(:inbox_id)
+        end
+        next unless inbox_ids.map(&:to_i).include?(requested_inbox_id)
+        conv.define_singleton_method(:inbox_id) { requested_inbox_id }
+      rescue StandardError
+        # ignore and leave original inbox_id
+      end
     end
   end
 end

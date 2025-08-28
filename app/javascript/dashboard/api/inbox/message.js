@@ -12,6 +12,8 @@ export const buildCreatePayload = ({
   bccEmails = '',
   toEmails = '',
   templateParams,
+  // New: route outbound message via a specific inbox when conversations are merged
+  preferredInboxId,
 }) => {
   let payload;
   if (files && files.length !== 0) {
@@ -33,6 +35,10 @@ export const buildCreatePayload = ({
     if (contentAttributes) {
       payload.append('content_attributes', JSON.stringify(contentAttributes));
     }
+    // Include preferred_inbox_id in multipart payload if present
+    if (preferredInboxId) {
+      payload.append('preferred_inbox_id', preferredInboxId);
+    }
   } else {
     payload = {
       content: message,
@@ -44,6 +50,10 @@ export const buildCreatePayload = ({
       to_emails: toEmails,
       template_params: templateParams,
     };
+    // Include preferred_inbox_id in JSON payload if present
+    if (preferredInboxId) {
+      payload.preferred_inbox_id = preferredInboxId;
+    }
   }
   return payload;
 };
@@ -64,6 +74,8 @@ class MessageApi extends ApiClient {
     bccEmails = '',
     toEmails = '',
     templateParams,
+  // Accept snake_case from callers and pass as preferredInboxId
+  preferred_inbox_id: preferredInboxId,
   }) {
     return axios({
       method: 'post',
@@ -78,6 +90,7 @@ class MessageApi extends ApiClient {
         bccEmails,
         toEmails,
         templateParams,
+    preferredInboxId,
       }),
     });
   }
@@ -92,20 +105,25 @@ class MessageApi extends ApiClient {
     );
   }
 
-  getPreviousMessages({ conversationId, after, before }) {
+  getPreviousMessages({ conversationId, after, before, mergeContactConversations = false }) {
     const params = { before };
     if (after && Number(after) !== Number(before)) {
       params.after = after;
     }
+    if (mergeContactConversations) {
+      params.merge_contact_conversations = 'true';
+      console.log('[MessageApi] Requesting merged messages for conversation:', conversationId);
+    }
+    console.log('[MessageApi] getPreviousMessages params:', params);
     return axios.get(`${this.url}/${conversationId}/messages`, { params });
   }
 
-  translateMessage(conversationId, messageId, targetLanguage) {
+  translateMessage(conversationId, messageId, targetLanguage, translatedContent = undefined) {
+    const payload = { target_language: targetLanguage };
+    if (translatedContent) payload.translated_content = translatedContent;
     return axios.post(
       `${this.url}/${conversationId}/messages/${messageId}/translate`,
-      {
-        target_language: targetLanguage,
-      }
+      payload
     );
   }
 }

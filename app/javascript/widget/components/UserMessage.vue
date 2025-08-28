@@ -105,23 +105,16 @@ export default {
 
 <template>
   <div class="user-message-wrap group">
-    <div class="flex gap-1 user-message">
+    <div class="flex gap-1 user-message justify-between items-end w-full">
       <div
-        class="message-wrap"
+        class="message-wrap flex-shrink-0"
         :class="{ 'in-progress': isInProgress, 'is-failed': isFailed }"
       >
-        <div v-if="hasReplyTo" class="flex justify-end mt-2 mb-1 text-xs">
+        <div v-if="hasReplyTo" class="flex justify-start mt-2 mb-1 text-xs">
           <ReplyToChip :reply-to="replyTo" />
         </div>
-        <div class="flex justify-end gap-1">
-          <div class="flex flex-col justify-end">
-            <MessageReplyButton
-              v-if="!isInProgress && !isFailed"
-              class="transition-opacity delay-75 opacity-0 group-hover:opacity-100 sm:opacity-0"
-              @click="toggleReply"
-            />
-          </div>
-          <DragWrapper direction="left" @dragged="toggleReply">
+        <div class="flex justify-start gap-2 items-end">
+          <DragWrapper direction="left" @dragged="toggleReply" class="flex-grow">
             <UserMessageBubble
               v-if="showTextBubble"
               :message="message.content"
@@ -165,7 +158,7 @@ export default {
         </div>
         <div
           v-if="isFailed"
-          class="flex justify-end px-4 py-2 text-n-ruby-9 align-middle"
+          class="flex justify-start px-4 py-2 text-n-ruby-9 align-middle"
         >
           <button
             v-if="!hasAttachments"
@@ -176,6 +169,31 @@ export default {
             <FluentIcon icon="arrow-clockwise" size="14" />
           </button>
         </div>
+      </div>
+      
+      <!-- Status and time on the right edge -->
+      <div class="flex items-center gap-1 text-xs text-n-slate-11 flex-shrink-0">
+        <!-- Status icon (checkmark) -->
+        <FluentIcon 
+          v-if="!isInProgress && !isFailed"
+          icon="checkmark" 
+          size="12" 
+          class="text-green-500"
+        />
+        <FluentIcon 
+          v-else-if="isFailed"
+          icon="error-circle" 
+          size="12" 
+          class="text-red-500"
+        />
+        <!-- Time -->
+        <span>{{ readableTime }}</span>
+        <!-- Reply button -->
+        <MessageReplyButton
+          v-if="!isInProgress && !isFailed"
+          class="transition-opacity delay-75 opacity-0 group-hover:opacity-100 sm:opacity-0"
+          @click="toggleReply"
+        />
       </div>
     </div>
   </div>

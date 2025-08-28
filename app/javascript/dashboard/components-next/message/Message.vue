@@ -21,6 +21,7 @@ import {
 } from './constants';
 
 import Avatar from 'next/avatar/Avatar.vue';
+import MessageMeta from './MessageMeta.vue';
 
 import TextBubble from './bubbles/Text/Index.vue';
 import ActivityBubble from './bubbles/Activity.vue';
@@ -208,10 +209,7 @@ const isBotOrAgentMessage = computed(() => {
  * @returns {import('vue').ComputedRef<'left'|'right'|'center'>} The computed orientation
  */
 const orientation = computed(() => {
-  if (isBotOrAgentMessage.value) {
-    return ORIENTATION.RIGHT;
-  }
-
+  // Always show messages on the left, except activities which stay centered
   if (props.messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
 
   return ORIENTATION.LEFT;
@@ -229,8 +227,8 @@ const flexOrientationClass = computed(() => {
 
 const gridClass = computed(() => {
   const map = {
-    [ORIENTATION.LEFT]: 'grid grid-cols-1fr',
-    [ORIENTATION.RIGHT]: 'grid grid-cols-[1fr_24px]',
+    [ORIENTATION.LEFT]: 'grid grid-cols-[1fr_auto] w-full',
+    [ORIENTATION.RIGHT]: 'grid grid-cols-[1fr_auto_24px] w-full',
   };
 
   return map[orientation.value];
@@ -239,12 +237,12 @@ const gridClass = computed(() => {
 const gridTemplate = computed(() => {
   const map = {
     [ORIENTATION.LEFT]: `
-      "bubble"
-      "meta"
+      "bubble meta"
+      "error error"
     `,
     [ORIENTATION.RIGHT]: `
-      "bubble avatar"
-      "meta spacer"
+      "bubble meta avatar"
+      "error error spacer"
     `,
   };
 
@@ -514,9 +512,22 @@ provideMessageContext({
       >
         <Component :is="componentToRender" />
       </div>
+      <div
+        v-if="variant !== MESSAGE_VARIANTS.ACTIVITY"
+        class="[grid-area:meta] flex items-center justify-end px-2 min-w-0"
+        style="justify-content: flex-end !important;"
+      >
+        <MessageMeta
+          :class="[
+            variant === MESSAGE_VARIANTS.PRIVATE
+              ? 'text-n-amber-12/50'
+              : 'text-n-slate-11',
+          ]"
+        />
+      </div>
       <MessageError
         v-if="contentAttributes.externalError"
-        class="[grid-area:meta]"
+        class="[grid-area:error]"
         :class="flexOrientationClass"
         :error="contentAttributes.externalError"
       />

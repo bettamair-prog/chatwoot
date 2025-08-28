@@ -1,5 +1,8 @@
 class Webhooks::Trigger
-  SUPPORTED_ERROR_HANDLE_EVENTS = %w[message_created message_updated].freeze
+  # Only mark messages as failed when initial delivery (creation) webhook fails.
+  # Updates (like metadata/translation changes) shouldn’t flip status to failed
+  # if the API inbox webhook endpoint is unavailable.
+  SUPPORTED_ERROR_HANDLE_EVENTS = %w[message_created].freeze
 
   def initialize(url, payload, webhook_type)
     @url = url

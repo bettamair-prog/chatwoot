@@ -1,6 +1,11 @@
 <script setup>
+import { computed } from 'vue';
 import { useChannelIcon } from './provider';
 import Icon from 'next/icon/Icon.vue';
+
+// Preload custom icons for API mediums to keep consistency with ChannelSeparator
+import whatsappIcon from 'dashboard/assets/images/inboxes/whatsapp.webp';
+import wallapopIcon from 'dashboard/assets/images/inboxes/wallapop.webp';
 
 const props = defineProps({
   inbox: {
@@ -10,8 +15,27 @@ const props = defineProps({
 });
 
 const channelIcon = useChannelIcon(props.inbox);
+
+const customIconUrl = computed(() => {
+  try {
+    if (props.inbox?.channel_type !== 'Channel::Api') return null;
+    const medium = props.inbox?.additional_attributes?.api_medium || '';
+    if (medium === 'whatsapp') return whatsappIcon;
+    if (medium === 'wallapop') return wallapopIcon;
+    return null;
+  } catch (_) {
+    return null;
+  }
+});
 </script>
 
 <template>
-  <Icon :icon="channelIcon" />
+  <img
+    v-if="customIconUrl"
+    :src="customIconUrl"
+    :alt="props.inbox?.name || 'channel'"
+    class="inline-block object-contain"
+    draggable="false"
+  />
+  <Icon v-else :icon="channelIcon" />
 </template>

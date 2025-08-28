@@ -8,10 +8,10 @@ import {
 /**
  * Formats a Unix timestamp into a human-readable time format.
  * @param {number} time - Unix timestamp.
- * @param {string} [dateFormat='h:mm a'] - Desired format of the time.
+ * @param {string} [dateFormat='HH:mm:ss'] - Desired format of the time.
  * @returns {string} Formatted time string.
  */
-export const messageStamp = (time, dateFormat = 'h:mm a') => {
+export const messageStamp = (time, dateFormat = 'HH:mm:ss') => {
   const unixTime = fromUnixTime(time);
   return format(unixTime, dateFormat);
 };
@@ -27,7 +27,7 @@ export const messageTimestamp = (time, dateFormat = 'MMM d, yyyy') => {
   const now = new Date();
   const messageDate = format(messageTime, dateFormat);
   if (!isSameYear(messageTime, now)) {
-    return format(messageTime, 'LLL d y, h:mm a');
+    return format(messageTime, 'LLL d y, HH:mm:ss');
   }
   return messageDate;
 };

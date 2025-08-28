@@ -1,5 +1,11 @@
 {
   "INTEGRATION_SETTINGS": {
+    "LANGFLOW": {
+      "DELETE": {
+        "TITLE": "Delete Langflow Integration",
+        "MESSAGE": "Are you sure you want to delete the Langflow integration? This will disable all Langflow-powered features."
+      }
+    },
     "SHOPIFY": {
       "DELETE": {
         "TITLE": "Delete Shopify Integration",
@@ -141,7 +147,8 @@
         "EXPAND": "Expand",
         "MAKE_FRIENDLY": "Change message tone to friendly",
         "MAKE_FORMAL": "Use formal tone",
-        "SIMPLIFY": "Simplify"
+        "SIMPLIFY": "Simplify",
+        "TRANSLATE_TO_SPANISH": "Translate to Spanish"
       },
       "ASSISTANCE_MODAL": {
         "DRAFT_TITLE": "Draft content",

@@ -17,7 +17,11 @@ class Messages::MessageBuilder
   end
 
   def perform
-    @message = @conversation.messages.build(message_params)
+  # Allow routing via a different inbox/channel when preferred_inbox_id is provided
+  target_conv = resolve_target_conversation
+  @conversation = target_conv if target_conv
+
+  @message = @conversation.messages.build(message_params)
     process_attachments
     process_emails
     @message.save!
@@ -139,9 +143,13 @@ class Messages::MessageBuilder
   end
 
   def message_params
+  # Inbox must match the target conversation to keep data consistent
+  inbox_id = @conversation.inbox_id
+  Rails.logger.info "[MessageBuilder] Using inbox_id: #{inbox_id} (preferred: #{@params[:preferred_inbox_id]}, conversation: #{@conversation.inbox_id})"
+    
     {
       account_id: @conversation.account_id,
-      inbox_id: @conversation.inbox_id,
+      inbox_id: inbox_id,
       message_type: message_type,
       content: @params[:content],
       private: @private,
@@ -152,5 +160,52 @@ class Messages::MessageBuilder
       echo_id: @params[:echo_id],
       source_id: @params[:source_id]
     }.merge(external_created_at).merge(automation_rule_id).merge(campaign_id).merge(template_params)
+  end
+
+  # If preferred_inbox_id is provided and differs from current convo inbox,
+  # find or create a conversation for the same contact in that inbox.
+  def resolve_target_conversation
+  # Safely extract preferred_inbox_id from params or parsed content_attributes
+  parsed_ca = content_attributes
+  preferred = (@params[:preferred_inbox_id] || parsed_ca&.dig(:preferred_inbox_id))
+  preferred = preferred.presence if preferred.respond_to?(:presence)
+    return nil if preferred.blank?
+
+    preferred_id = preferred.to_i
+    return nil if preferred_id == @conversation.inbox_id
+  return nil unless message_type.to_s == 'outgoing'
+
+    begin
+      account = @conversation.account
+      contact = @conversation.contact
+      inbox = account.inboxes.find_by(id: preferred_id)
+      unless inbox
+        Rails.logger.warn "[MessageBuilder] preferred_inbox_id=#{preferred_id} not found in account=#{account.id}"
+        return nil
+      end
+
+      # Ensure a ContactInbox exists for this contact and inbox
+      contact_inbox = contact.contact_inboxes.find_by(inbox_id: inbox.id)
+      if contact_inbox.blank?
+        # For channels that require unique source_id, generate one
+        source_id = SecureRandom.uuid
+        contact_inbox = ContactInbox.create!(contact: contact, inbox: inbox, source_id: source_id)
+        Rails.logger.info "[MessageBuilder] Created ContactInbox #{contact_inbox.id} for contact=#{contact.id} inbox=#{inbox.id}"
+      end
+
+      # Prefer an existing open conversation in that inbox for the contact
+      target = Conversation.where(account_id: account.id, contact_id: contact.id, inbox_id: inbox.id)
+                           .order(last_activity_at: :desc).first
+      unless target
+        # Create a new conversation via builder to populate defaults
+        target = ConversationBuilder.new(params: {}, contact_inbox: contact_inbox).perform
+        Rails.logger.info "[MessageBuilder] Created new Conversation #{target.display_id} for contact=#{contact.id} inbox=#{inbox.id}"
+      end
+
+      return target
+    rescue StandardError => e
+      Rails.logger.error "[MessageBuilder] resolve_target_conversation failed: #{e.class}: #{e.message}"
+      nil
+    end
   end
 end

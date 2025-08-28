@@ -49,7 +49,9 @@ export function useAI() {
   const aiIntegration = computed(
     () =>
       appIntegrations.value.find(
-        integration => integration.id === 'openai' && !!integration.hooks.length
+        integration =>
+          integration.id === 'openai' &&
+          !!integration.hooks.length
       )?.hooks[0]
   );
 
@@ -162,6 +164,23 @@ export function useAI() {
    */
   const processEvent = async (type = 'rephrase') => {
     try {
+      // Special handling for Langflow operations
+      if (type === 'translate_to_spanish') {
+        const LangflowApi = await import('dashboard/api/langflow');
+        const result = await LangflowApi.default.executeHook({
+          text: draftMessage.value,
+          targetLanguage: 'es',
+          endpointType: 'translate_russian_to_spanish'
+        });
+        if (result.data.success && result.data.output) {
+          return result.data.output; // Langflow output
+        } else {
+          const errorMsg = result.data.error || 'Langflow operation failed';
+          throw new Error(errorMsg);
+        }
+      }
+      
+      // Default OpenAI processing
       const result = await OpenAPI.processEvent({
         hookId: hookId.value,
         type,
@@ -173,11 +192,18 @@ export function useAI() {
       } = result;
       return generatedMessage;
     } catch (error) {
-      const errorData = error.response.data.error;
+      const errorData = error.response?.data?.error;
       const errorMessage =
         errorData?.error?.message ||
+        error.message ||
         t('INTEGRATION_SETTINGS.OPEN_AI.GENERATE_ERROR');
-      useAlert(errorMessage);
+      
+      // Only show alert if we have a meaningful error message
+      if (errorMessage && errorMessage.trim()) {
+        useAlert(errorMessage);
+      } else {
+        console.error('AI processing failed with no error message:', error);
+      }
       return '';
     }
   };

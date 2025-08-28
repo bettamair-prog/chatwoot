@@ -63,6 +63,22 @@ export default {
       getAccount: 'accounts/getAccount',
       currentAccountId: 'getCurrentAccountId',
     }),
+    langflowIntegration() {
+      return (
+        this.$store.getters['integrations/getIntegration']?.('langflow') || {}
+      );
+    },
+    hasLangflowTranslation() {
+      const hooks = this.langflowIntegration?.hooks || [];
+      return hooks.some(hook => {
+        const s = hook?.settings || {};
+        return (
+          (s.endpoint_type === 'translation' && !!s.endpoint_url) ||
+          s.flow_type === 'translation' ||
+          s.enabled === true
+        );
+      });
+    },
     plainTextContent() {
       return this.getPlainText(this.messageContent);
     },
@@ -118,10 +134,23 @@ export default {
     },
     handleTranslate() {
       const { locale } = this.getAccount(this.currentAccountId);
+      // Namespaced dispatch to conversations module
+      // Module is not namespaced; dispatch root action
       this.$store.dispatch('translateMessage', {
         conversationId: this.conversationId,
         messageId: this.messageId,
         targetLanguage: locale || 'en',
+      });
+      useTrack(CONVERSATION_EVENTS.TRANSLATE_A_MESSAGE);
+      this.handleClose();
+    },
+    handleTranslateLangflow() {
+      // Force Russian translation using the same endpoint; backend selects Langflow when enabled
+      // Module is not namespaced; dispatch root action
+      this.$store.dispatch('translateMessage', {
+        conversationId: this.conversationId,
+        messageId: this.messageId,
+        targetLanguage: 'ru',
       });
       useTrack(CONVERSATION_EVENTS.TRANSLATE_A_MESSAGE);
       this.handleClose();
@@ -220,6 +249,15 @@ export default {
           }"
           variant="icon"
           @click.stop="handleTranslate"
+        />
+        <MenuItem
+          v-if="enabledOptions['translate'] && hasLangflowTranslation"
+          :option="{
+            icon: 'translate',
+            label: $t('CONVERSATION.CONTEXT_MENU.TRANSLATE_WITH_LANGFLOW'),
+          }"
+          variant="icon"
+          @click.stop="handleTranslateLangflow"
         />
         <hr />
         <MenuItem

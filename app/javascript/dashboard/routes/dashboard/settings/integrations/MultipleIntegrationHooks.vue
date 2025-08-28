@@ -19,7 +19,7 @@ export default {
       default: false,
     },
   },
-  emits: ['delete', 'add'],
+  emits: ['delete', 'add', 'edit'],
   setup(props) {
     const { integration, isHookTypeInbox, hasConnectedHooks } =
       useIntegrationHook(props.integrationId);
@@ -110,6 +110,14 @@ export default {
               {{ inboxName(hook) }}
             </td>
             <td class="flex justify-end gap-1">
+              <NextButton
+                v-tooltip.top="$t('INTEGRATION_APPS.EDIT.BUTTON_TEXT')"
+                icon="i-lucide-pencil"
+                xs
+                slate
+                faded
+                @click="$emit('edit', hook)"
+              />
               <NextButton
                 v-tooltip.top="$t('INTEGRATION_APPS.LIST.DELETE.BUTTON_TEXT')"
                 icon="i-lucide-trash-2"

@@ -20,5 +20,10 @@ export const useTrack = (...args) => {
  * @param {Object|null} action - Optional callback function or object to execute.
  */
 export const useAlert = (message, action = null) => {
+  // Don't show empty alerts
+  if (!message || message.trim() === '') {
+    console.warn('useAlert called with empty message:', message);
+    return;
+  }
   emitter.emit('newToastMessage', { message, action });
 };

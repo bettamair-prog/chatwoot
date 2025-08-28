@@ -57,7 +57,7 @@ export default {
     },
     readableTime() {
       const { created_at: createdAt = '' } = this.message;
-      return messageStamp(createdAt, 'LLL d yyyy, h:mm a');
+      return messageStamp(createdAt, 'LLL d yyyy, HH:mm:ss');
     },
     messageType() {
       const { message_type: type = 1 } = this.message;
@@ -163,22 +163,23 @@ export default {
       'has-response': hasRecordedResponse || isASubmittedForm,
     }"
   >
-    <div v-if="!isASubmittedForm" class="agent-message">
-      <div class="avatar-wrap">
-        <Thumbnail
-          v-if="message.showAvatar || hasRecordedResponse"
-          :src="avatarUrl"
-          size="24px"
-          :username="agentName"
-        />
-      </div>
-      <div class="message-wrap">
+    <div v-if="!isASubmittedForm" class="agent-message justify-between items-end w-full">
+      <div class="flex gap-2 flex-shrink-0">
+        <div class="avatar-wrap">
+          <Thumbnail
+            v-if="message.showAvatar || hasRecordedResponse"
+            :src="avatarUrl"
+            size="24px"
+            :username="agentName"
+          />
+        </div>
+        <div class="message-wrap">
         <div v-if="hasReplyTo" class="flex mt-2 mb-1 text-xs">
           <ReplyToChip :reply-to="replyTo" />
         </div>
-        <div class="flex w-full gap-1">
+        <div class="flex w-full gap-2 items-end">
           <div
-            class="space-y-2"
+            class="space-y-2 flex-grow"
             :class="{
               'w-full':
                 contentType === 'form' &&
@@ -228,17 +229,23 @@ export default {
               </div>
             </div>
           </div>
-          <div class="flex flex-col justify-end">
-            <MessageReplyButton
-              class="transition-opacity delay-75 opacity-0 group-hover:opacity-100 sm:opacity-0"
-              @click="toggleReply"
-            />
-          </div>
         </div>
         <p
           v-if="message.showAvatar || hasRecordedResponse"
           v-dompurify-html="agentName"
           class="agent-name text-n-slate-11"
+        />
+        </div>
+      </div>
+      
+      <!-- Status and time on the right edge -->
+      <div class="flex items-center gap-1 text-xs text-n-slate-11 flex-shrink-0">
+        <!-- Time -->
+        <span>{{ readableTime }}</span>
+        <!-- Reply button -->
+        <MessageReplyButton
+          class="transition-opacity delay-75 opacity-0 group-hover:opacity-100 sm:opacity-0"
+          @click="toggleReply"
         />
       </div>
     </div>

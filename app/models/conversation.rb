@@ -98,6 +98,7 @@ class Conversation < ApplicationRecord
   belongs_to :inbox
   belongs_to :assignee, class_name: 'User', optional: true, inverse_of: :assigned_conversations
   belongs_to :contact
+  belongs_to :preferred_inbox, class_name: 'Inbox', optional: true
   belongs_to :contact_inbox
   belongs_to :team, optional: true
   belongs_to :campaign, optional: true
@@ -135,7 +136,17 @@ class Conversation < ApplicationRecord
   # So in specs rely on to be_with(1.second) instead of to eq()
   # TODO: Migrate to use a timestamp with microsecond precision
   def last_activity_at
-    self[:last_activity_at] || created_at
+    # Use external_created_at from additional_attributes as fallback if available
+    external = additional_attributes['external_created_at'] if additional_attributes.is_a?(Hash)
+    fallback_time = begin
+      if external.present?
+        t = Time.parse(external) rescue nil
+        t && t <= Time.current ? t : created_at
+      else
+        created_at
+      end
+    end
+    self[:last_activity_at] || fallback_time
   end
 
   def last_incoming_message
@@ -193,6 +204,92 @@ class Conversation < ApplicationRecord
 
   def dispatch_conversation_updated_event(previous_changes = nil)
     dispatcher_dispatch(CONVERSATION_UPDATED, previous_changes)
+  end
+
+  def auto_translate_enabled?
+    additional_attributes&.dig('auto_translate_enabled') || false
+  end
+
+  def auto_translate_enabled=(value)
+    was_enabled = auto_translate_enabled?
+    self.additional_attributes = {} unless additional_attributes.is_a?(Hash)
+    additional_attributes['auto_translate_enabled'] = !!value
+    
+    # If auto-translate was just enabled, schedule translation for all existing messages
+    if !was_enabled && !!value
+      schedule_translate_all_messages
+    end
+  end
+
+  def schedule_translate_all_messages
+    Rails.logger.info "[Conversation] Scheduling translation for all messages in conversation #{id}"
+    
+    # Find all messages that need translation (not private, not activity, with content)
+    messages_to_translate = messages
+      .where(private: false, message_type: [0, 1]) # incoming and outgoing, exclude activity
+      .where("content IS NOT NULL AND content != ''")
+      .where("content_attributes IS NULL OR content_attributes->>'translation_failed' IS NULL")
+    
+    target_language = auto_translate_language
+    
+    # Find the Langflow hook for auto-translation
+    hook = account.hooks.where(app_id: 'langflow')
+                       .where("settings->>'auto_translate_enabled' = 'true'")
+                       .first
+    
+    if hook
+      # Schedule translation for each message with minimal delays to avoid Redis burst
+      messages_to_translate.find_each.with_index do |message, index|
+        delay = (index * 0.5).seconds # 0.5 second intervals to avoid overwhelming Redis
+        Rails.logger.info "[Conversation] Scheduling translation for message #{message.id} with #{delay} delay"
+        LangflowAutoTranslateJob.set(wait: delay).perform_later(message, hook)
+      end
+      
+      Rails.logger.info "[Conversation] Scheduled translation for #{messages_to_translate.count} messages"
+    else
+      Rails.logger.warn "[Conversation] No Langflow hook with auto-translate enabled found for account #{account_id}"
+    end
+  end
+
+  def auto_translate_language
+    configured_language = additional_attributes&.dig('auto_translate_language')
+    return configured_language if configured_language.present?
+    
+    # Fallback to Langflow hook default language
+    langflow_hook = account.hooks.find { |h| h.app_id == 'langflow' && h.status == 'enabled' }
+    langflow_hook&.settings&.[]('auto_translate_default_language') || 'ru'
+  end
+
+  def auto_translate_language=(language)
+    self.additional_attributes = {} unless additional_attributes.is_a?(Hash)
+    additional_attributes['auto_translate_language'] = language.to_s
+  end
+
+  # Methods for merged conversations (multiple inboxes for one contact)
+  def available_inboxes_for_contact
+    contact.inboxes.where(account: account)
+  end
+
+  def contact_merged_conversations
+    contact.conversations.where(account: account).includes(:inbox, :messages)
+  end
+
+  def merged_messages_chronological
+    # Get all messages from all conversations of this contact, ordered chronologically
+    Message.joins(:conversation)
+           .where(conversations: { contact_id: contact_id, account_id: account_id })
+           .includes(:conversation, :inbox)
+           .order(:created_at)
+  end
+
+  def set_preferred_inbox!(inbox)
+    return false unless available_inboxes_for_contact.include?(inbox)
+    
+    update!(preferred_inbox: inbox)
+  end
+
+  def effective_reply_inbox
+    preferred_inbox || inbox
   end
 
   private
@@ -302,6 +399,8 @@ class Conversation < ApplicationRecord
     create_label_added(user_name, current_labels - previous_labels)
     create_label_removed(user_name, previous_labels - current_labels)
   end
+
+  private
 
   def validate_referer_url
     return unless additional_attributes['referer']

@@ -43,7 +43,7 @@ const tableData = computed(() => {
     feedbackText: response.feedback_message || '---',
     conversationId: response.conversation_id,
     createdAgo: dynamicTime(response.created_at),
-    createdAt: messageStamp(response.created_at, 'LLL d yyyy, h:mm a'),
+    createdAt: messageStamp(response.created_at, 'LLL d yyyy, HH:mm:ss'),
   }));
 });
 

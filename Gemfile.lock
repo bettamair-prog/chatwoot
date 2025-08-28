@@ -937,6 +937,7 @@ DEPENDENCIES
   hairtrigger
   hashie
   html2text
+  httparty
   image_processing
   iso-639
   jbuilder
@@ -1024,4 +1025,4 @@ RUBY VERSION
    ruby 3.4.4p34
 
 BUNDLED WITH
-   2.5.16
+   2.6.9
