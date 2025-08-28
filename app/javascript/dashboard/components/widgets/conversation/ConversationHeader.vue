@@ -135,22 +135,17 @@ watch(() => currentChat.value?.id, () => {
 });
 
 const onToggleRussian = async val => {
-  console.log('🔄 onToggleRussian called with val:', val);
-  console.log('🔄 conversationId:', currentChat.value?.id);
-  
   showRussianLocal.value = val;
   
   // Save the setting for this specific conversation
   if (currentChat.value?.id) {
     try {
-      console.log('🔄 Dispatching setConversationAutoTranslate...');
-      const result = await store.dispatch('setConversationAutoTranslate', {
+      await store.dispatch('setConversationAutoTranslate', {
         conversationId: currentChat.value.id,
         autoTranslateEnabled: val
       });
-      console.log('🔄 setConversationAutoTranslate result:', result);
     } catch (error) {
-      console.error('🔄 setConversationAutoTranslate error:', error);
+      // Handle error silently for now
     }
   }
 };
