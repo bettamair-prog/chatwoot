@@ -813,12 +813,21 @@ const actions = {
   },
 
   setConversationAutoTranslate: async ({ commit }, { conversationId, autoTranslateEnabled }) => {
+    console.log('🚀 setConversationAutoTranslate action called:', { conversationId, autoTranslateEnabled });
     try {
-      await ConversationApi.toggleAutoTranslate({ conversationId, autoTranslateEnabled });
+      console.log('🚀 Calling ConversationApi.toggleAutoTranslate...');
+      const result = await ConversationApi.toggleAutoTranslate({ conversationId, autoTranslateEnabled });
+      console.log('🚀 API call successful, result:', result);
+      
+      console.log('🚀 Committing SET_CONVERSATION_AUTO_TRANSLATE...');
       commit(types.SET_CONVERSATION_AUTO_TRANSLATE, { conversationId, autoTranslateEnabled });
+      console.log('🚀 Commit successful');
+      
+      return result;
     } catch (error) {
       // Handle error if needed
-      console.error('Failed to set auto translate:', error);
+      console.error('🚀 Failed to set auto translate:', error);
+      throw error;
     }
   },
 

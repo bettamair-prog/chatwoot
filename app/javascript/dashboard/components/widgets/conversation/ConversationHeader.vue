@@ -9,6 +9,7 @@ import MergedInboxNames from '../MergedInboxNames.vue';
 import MoreActions from './MoreActions.vue';
 import Avatar from 'next/avatar/Avatar.vue';
 import SLACardLabel from './components/SLACardLabel.vue';
+import Switch from 'next/switch/Switch.vue';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import wootConstants from 'dashboard/constants/globals';
 import { conversationListPageURL } from 'dashboard/helper/URLHelper';
@@ -134,14 +135,23 @@ watch(() => currentChat.value?.id, () => {
 });
 
 const onToggleRussian = async val => {
+  console.log('🔄 onToggleRussian called with val:', val);
+  console.log('🔄 conversationId:', currentChat.value?.id);
+  
   showRussianLocal.value = val;
   
   // Save the setting for this specific conversation
   if (currentChat.value?.id) {
-    await store.dispatch('setConversationAutoTranslate', {
-      conversationId: currentChat.value.id,
-      autoTranslateEnabled: val
-    });
+    try {
+      console.log('🔄 Dispatching setConversationAutoTranslate...');
+      const result = await store.dispatch('setConversationAutoTranslate', {
+        conversationId: currentChat.value.id,
+        autoTranslateEnabled: val
+      });
+      console.log('🔄 setConversationAutoTranslate result:', result);
+    } catch (error) {
+      console.error('🔄 setConversationAutoTranslate error:', error);
+    }
   }
 };
 
@@ -267,11 +277,11 @@ const onTranslateAll = async () => {
       <MoreActions :conversation-id="currentChat.id" />
       <div class="flex items-center gap-2">
         <span class="text-xs text-n-slate-11">RU</span>
-        <woot-switch
+        <Switch
           id="ru-translation-toggle"
-          :model-value="showRussianLocal"
+          v-model="showRussianLocal"
           class="flex-shrink-0"
-          @input="onToggleRussian"
+          @change="onToggleRussian"
         />
         <Button
           :disabled="isTranslatingAll || !currentChat.id"

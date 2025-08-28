@@ -164,7 +164,12 @@ const getters = {
 
   getConversationAutoTranslateStatus: _state => conversationId => {
     const conversation = _state.allConversations.find(c => c.id === conversationId);
-    return conversation?.additional_attributes?.auto_translate_enabled === true;
+    const status = conversation?.additional_attributes?.auto_translate_enabled === true;
+    console.log('🔍 getConversationAutoTranslateStatus for conversationId:', conversationId);
+    console.log('🔍 conversation found:', !!conversation);
+    console.log('🔍 additional_attributes:', conversation?.additional_attributes);
+    console.log('🔍 status:', status);
+    return status;
   },
 };
 
