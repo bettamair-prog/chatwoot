@@ -108,6 +108,14 @@ const mergedChannels = computed(() => {
   return [];
 });
 
+// Resolve full inbox objects for merged channels to ensure proper custom icons
+const mergedInboxes = computed(() => {
+  return mergedChannels.value.map(ch => {
+    const inbox = store.getters['inboxes/getInbox']?.(ch.id);
+    return inbox || ch;
+  });
+});
+
 // UI: language toggle (ru vs original)
 const showRussianLocal = ref(false);
 const isTranslatingAll = ref(false);
@@ -243,10 +251,10 @@ const onTranslateAll = async () => {
         <div
           class="flex items-center gap-2 overflow-hidden text-xs conversation--header--actions text-ellipsis whitespace-nowrap"
         >
-          <MergedInboxNames 
-            v-if="hasMultipleInboxes && isMergedConversation && mergedChannels.length > 0" 
-            :channels="mergedChannels" 
-            class="!mx-0" 
+          <MergedInboxNames
+            v-if="hasMultipleInboxes && isMergedConversation && mergedChannels.length > 0"
+            :channels="mergedChannels"
+            class="!mx-0"
           />
           <InboxName 
             v-else-if="hasMultipleInboxes && !isMergedConversation" 

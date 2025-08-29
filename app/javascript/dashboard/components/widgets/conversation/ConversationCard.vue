@@ -7,7 +7,7 @@ import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
 import Avatar from 'next/avatar/Avatar.vue';
 import MessagePreview from './MessagePreview.vue';
 import InboxName from '../InboxName.vue';
-import MergedInboxName from '../MergedInboxName.vue';
+import MergedInboxNames from '../MergedInboxNames.vue';
 import ConversationContextMenu from './contextMenu/Index.vue';
 import TimeAgo from 'dashboard/components/ui/TimeAgo.vue';
 import CardLabels from './conversationCardComponents/CardLabels.vue';
@@ -89,6 +89,13 @@ const mergedInboxNames = computed(() => {
     return props.chat.meta.all_channels.map(channel => channel.name).join(' ');
   }
   return '';
+});
+const mergedInboxes = computed(() => {
+  if (!isMergedConversation.value || !props.chat?.meta?.all_channels) return [];
+  return props.chat.meta.all_channels.map(ch => {
+    const inbox = store.getters['inboxes/getInbox']?.(ch.id);
+    return inbox || ch;
+  });
 });
 
 const isInboxNameVisible = computed(() => !activeInbox.value);
@@ -264,6 +271,7 @@ const deleteConversation = () => {
         :size="32"
         :status="currentContact.availability_status"
         :inbox="inbox"
+        :show-channel-icon="false"
         :class="!showInboxName ? 'mt-4' : 'mt-8'"
         hide-offline-status
         rounded-full
@@ -297,10 +305,10 @@ const deleteConversation = () => {
           'mx-2': compact,
         }"
       >
-        <MergedInboxName 
-          v-if="showInboxName && isMergedConversation" 
-          :channels="chat.meta.all_channels || []" 
-          class="flex-1 min-w-0"
+        <MergedInboxNames
+          v-if="showInboxName && isMergedConversation"
+          :channels="chat.meta.all_channels || []"
+          class="flex-1 min-w-0 !mx-0"
         />
         <InboxName 
           v-else-if="showInboxName" 

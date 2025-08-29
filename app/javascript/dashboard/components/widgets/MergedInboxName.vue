@@ -1,24 +1,30 @@
 <script>
-import { getInboxClassByType } from 'dashboard/helper/inbox';
+import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
+import { useStore } from 'vuex';
 
 export default {
+  components: { ChannelIcon },
   props: {
     channels: {
       type: Array,
       default: () => [],
     },
   },
+  setup() {
+    const store = useStore();
+    return { store };
+  },
   computed: {
     channelNames() {
-  // Display channel names separated by a single space (no commas)
-  return this.channels.map(channel => channel.name).join(' ');
+      // Display channel names separated by a single space (no commas)
+      return this.channels.map(channel => channel.name).join(' ');
     },
-    primaryChannelIcon() {
-      if (this.channels.length > 0) {
-        const { channel_type: type } = this.channels[0];
-        return getInboxClassByType(type);
-      }
-      return 'chat';
+    // Prefer the first channel's actual inbox object from the store for accurate icon (incl. custom mediums)
+    primaryInbox() {
+      if (!this.channels?.length) return {};
+      const first = this.channels[0];
+      const byId = this.store.getters['inboxes/getInbox']?.(first.id);
+      return byId || first;
     },
   },
 };
@@ -26,12 +32,11 @@ export default {
 
 <template>
   <div
-    class="merged-inbox--name inline-flex items-center py-0.5 px-0 leading-3 whitespace-nowrap bg-none text-n-slate-11 text-xs my-0 mx-2.5"
+    class="merged-inbox--name inline-flex items-center py-0.5 px-0 leading-3 whitespace-nowrap bg-none text-n-slate-11 text-xs my-0 mx-0"
   >
-    <fluent-icon
-      class="mr-0.5 rtl:ml-0.5 rtl:mr-0"
-      :icon="primaryChannelIcon"
-      size="12"
+    <ChannelIcon
+      :inbox="primaryInbox"
+      class="size-3 mr-0.5 rtl:ml-0.5 rtl:mr-0 flex-shrink-0"
     />
     <span class="merged-channels-text">{{ channelNames }}</span>
   </div>

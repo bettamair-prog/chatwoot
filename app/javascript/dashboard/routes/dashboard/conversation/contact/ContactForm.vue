@@ -287,6 +287,7 @@ export default {
         :src="avatarUrl"
         :size="72"
         :name="contact.name"
+        :show-channel-icon="false"
         allow-upload
         rounded-full
         @upload="handleImageUpload"

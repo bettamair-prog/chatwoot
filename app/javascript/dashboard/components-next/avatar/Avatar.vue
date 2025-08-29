@@ -2,9 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { removeEmoji } from 'shared/helpers/emoji';
-
+  
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import wootConstants from 'dashboard/constants/globals';
 
 const props = defineProps({
@@ -45,6 +44,10 @@ const props = defineProps({
   hideOfflineStatus: {
     type: Boolean,
     default: false,
+  },
+  showChannelIcon: {
+  type: Boolean,
+  default: false,
   },
 });
 
@@ -196,7 +199,7 @@ watch(
         :class="STATUS_CLASSES[status]"
       />
       <div
-        v-if="inbox && !(status && STATUS_CLASSES[status])"
+        v-if="false"
         :style="badgeStyles"
         class="absolute z-20 flex items-center justify-center rounded-full bg-n-solid-1 border border-transparent flex-shrink-0"
       >

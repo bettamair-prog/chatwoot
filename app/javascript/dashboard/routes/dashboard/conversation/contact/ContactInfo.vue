@@ -188,6 +188,7 @@ export default {
           :status="contact.availability_status"
           :size="48"
           hide-offline-status
+          :show-channel-icon="false"
           rounded-full
         />
       </div>
