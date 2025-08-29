@@ -7,6 +7,14 @@ begin
   require 'agents'
 
   Rails.application.config.after_initialize do
+    # Check if database and table exist before trying to access InstallationConfig
+    begin
+      next unless ActiveRecord::Base.connection.table_exists?('installation_configs')
+    rescue ActiveRecord::NoDatabaseError, PG::ConnectionBad => e
+      Rails.logger.warn "Database not available during AI Agents initialization: #{e.message}"
+      next
+    end
+    
     api_key = InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_API_KEY')&.value
     model = InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_MODEL')&.value.presence || 'gpt-3.5-turbo'
     api_endpoint = InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_ENDPOINT')&.value || 'https://api.openai.com'
