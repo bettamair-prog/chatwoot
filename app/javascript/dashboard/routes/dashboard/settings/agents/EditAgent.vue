@@ -141,11 +141,24 @@ const editAgent = async () => {
 
 const resetPassword = async () => {
   try {
-    await Auth.resetPassword(agentCredentials.value);
+    const res = await Auth.resetPassword(agentCredentials.value);
+    resetLink.value = res?.data?.reset_password_url || '';
     useAlert(t('AGENT_MGMT.EDIT.PASSWORD_RESET.ADMIN_SUCCESS_MESSAGE'));
   } catch (error) {
     useAlert(t('AGENT_MGMT.EDIT.PASSWORD_RESET.ERROR_MESSAGE'));
   }
+};
+
+const resetLink = ref('');
+const copyResetLink = async e => {
+  if (!resetLink.value) return;
+  try {
+    if (e && e.target && typeof e.target.select === 'function') {
+      e.target.select();
+    }
+    await navigator.clipboard.writeText(resetLink.value);
+    useAlert(t('AGENT_MGMT.ADD.COPIED_LINK'));
+  } catch (_) {}
 };
 </script>
 
@@ -198,6 +211,20 @@ const resetPassword = async () => {
             {{ $t('AGENT_MGMT.EDIT.FORM.AGENT_AVAILABILITY.ERROR') }}
           </span>
         </label>
+      </div>
+
+      <div v-if="resetLink" class="px-0 py-3 mt-2 mb-0 rounded bg-n-solid-1 dark:bg-n-solid-2">
+        <p class="mb-2 text-sm">{{ $t('RESET_PASSWORD.COPY_LINK_HELP') }}</p>
+        <div class="flex items-center gap-2">
+          <input
+            class="flex-1 cursor-pointer select-all"
+            type="text"
+            :value="resetLink"
+            readonly
+            title="Click to copy"
+            @click="copyResetLink($event)"
+          />
+        </div>
       </div>
 
       <div class="flex flex-row justify-start w-full gap-2 px-0 py-2">

@@ -20,9 +20,27 @@ export const routes = [
           permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
         },
       },
+      // Optional inbox-scoped empty state: accounts/:accountId/inbox-view/:inboxId
+      {
+        path: ':inboxId',
+        name: 'inbox_view_inbox',
+        component: InboxEmptyStateView,
+        meta: {
+          permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
+        },
+      },
       {
         path: ':type/:id',
         name: 'inbox_view_conversation',
+        component: InboxDetailView,
+        meta: {
+          permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
+        },
+      },
+      // Inbox-scoped conversation route: accounts/:accountId/inbox-view/:inboxId/:type/:id
+      {
+        path: ':inboxId/:type/:id',
+        name: 'inbox_view_conversation_inbox',
         component: InboxDetailView,
         meta: {
           permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],

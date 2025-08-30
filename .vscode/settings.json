@@ -1,4 +1,6 @@
 {
+    // Disable cSpell in this workspace folder
+    "cSpell.enabled": false,
     "cSpell.words": [
         "chatwoot",
         "dompurify"

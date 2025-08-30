@@ -62,6 +62,19 @@ export const actions = {
       throw error;
     }
   },
+  // Same as create, but returns the full API response (to access invitation_url)
+  createWithResponse: async ({ commit }, agentInfo) => {
+    commit(types.default.SET_AGENT_CREATING_STATUS, true);
+    try {
+      const response = await AgentAPI.create(agentInfo);
+      commit(types.default.ADD_AGENT, response.data);
+      commit(types.default.SET_AGENT_CREATING_STATUS, false);
+      return response.data;
+    } catch (error) {
+      commit(types.default.SET_AGENT_CREATING_STATUS, false);
+      throw error;
+    }
+  },
   update: async ({ commit }, { id, ...agentParams }) => {
     commit(types.default.SET_AGENT_UPDATING_STATUS, true);
     try {

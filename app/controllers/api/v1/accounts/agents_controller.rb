@@ -1,4 +1,5 @@
 class Api::V1::Accounts::AgentsController < Api::V1::Accounts::BaseController
+  include FrontendUrlsHelper
   before_action :fetch_agent, except: [:create, :index, :bulk_create]
   before_action :check_authorization
   before_action :validate_limit, only: [:create]
@@ -20,6 +21,7 @@ class Api::V1::Accounts::AgentsController < Api::V1::Accounts::BaseController
     )
 
     @agent = builder.perform
+  @invitation_url = generate_invitation_url(@agent)
   end
 
   def update
@@ -107,6 +109,15 @@ class Api::V1::Accounts::AgentsController < Api::V1::Accounts::BaseController
 
   def delete_user_record(agent)
     DeleteObjectJob.perform_later(agent) if agent.reload.account_users.blank?
+  end
+
+  # Generates an invitation URL that can be shared with the invited user.
+  # For invited users, we directly generate a reset password token and
+  # return the frontend password setup URL so admins can copy/share it.
+  def generate_invitation_url(user)
+    # Always allow the invited user to set password via reset token.
+    token = user.send(:set_reset_password_token)
+    frontend_url('auth/password/edit', reset_password_token: token)
   end
 end
 

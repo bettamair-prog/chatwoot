@@ -1,5 +1,6 @@
 class DeviseOverrides::PasswordsController < Devise::PasswordsController
   include AuthHelper
+  include FrontendUrlsHelper
 
   skip_before_action :require_no_authentication, raise: false
   skip_before_action :authenticate_user!, raise: false
@@ -7,8 +8,10 @@ class DeviseOverrides::PasswordsController < Devise::PasswordsController
   def create
     @user = User.from_email(params[:email])
     if @user
-      @user.send_reset_password_instructions
-      build_response(I18n.t('messages.reset_password_success'), 200)
+  # Generate a reset token and return the URL so it can be copied/shared
+  token = @user.send(:set_reset_password_token)
+  reset_url = frontend_url('auth/password/edit', reset_password_token: token)
+  render json: { message: I18n.t('messages.reset_password_success'), reset_password_url: reset_url }, status: :ok
     else
       build_response(I18n.t('messages.reset_password_failure'), 404)
     end

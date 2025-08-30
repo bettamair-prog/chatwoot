@@ -47,7 +47,12 @@ const inboxFilters = computed(() => ({
 }));
 
 const notifications = computed(() => {
-  return records.value(inboxFilters.value);
+  const list = records.value(inboxFilters.value) || [];
+  const rawInboxId = route.params.inboxId;
+  const activeInboxId = rawInboxId ? Number(rawInboxId) : null;
+  if (!activeInboxId) return list;
+  // Only show notifications whose conversation belongs to this inbox
+  return list.filter(n => Number(n.primaryActor?.inboxId) === activeInboxId);
 });
 
 const showEndOfList = computed(() => {
@@ -196,9 +201,17 @@ const openConversation = async notificationItem => {
     // to update the unread count in the store realtime
     store.dispatch('notifications/unReadCount');
 
+    // If current route has an inboxId segment, preserve it; otherwise use the one from the notification
+    const currentInboxId = route.params.inboxId ? Number(route.params.inboxId) : null;
+    const targetInboxId = currentInboxId || inboxId;
+    const hasInboxScopedRoute = !!currentInboxId;
     router.push({
-      name: 'inbox_view_conversation',
-      params: { inboxId, type: 'conversation', id: conversationId },
+      name: hasInboxScopedRoute
+        ? 'inbox_view_conversation_inbox'
+        : 'inbox_view_conversation',
+      params: hasInboxScopedRoute
+        ? { inboxId: targetInboxId, type: 'conversation', id: conversationId }
+        : { type: 'conversation', id: conversationId },
     });
   } catch {
     // error

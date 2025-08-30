@@ -1,7 +1,7 @@
 {
   "recommendations": [
-    // Spell check
-    "streetsidesoftware.code-spell-checker",
+    // Spell check (disabled by workspace settings)
+    // "streetsidesoftware.code-spell-checker",
     // Better Comments
     "aaron-bond.better-comments",
     // Rails Test Runner

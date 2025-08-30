@@ -21,6 +21,7 @@ export default {
         showLoading: false,
       },
       error: '',
+  resetLink: '',
     };
   },
   validations() {
@@ -48,6 +49,7 @@ export default {
           if (res.data && res.data.message) {
             successMessage = res.data.message;
           }
+          this.resetLink = res.data?.reset_password_url || '';
           this.showAlertMessage(successMessage);
         })
         .catch(error => {
@@ -98,6 +100,19 @@ export default {
           :disabled="v$.credentials.email.$invalid || resetPassword.showLoading"
           :is-loading="resetPassword.showLoading"
         />
+      </div>
+      <div v-if="resetLink" class="px-0 py-3 mt-4 rounded bg-n-solid-1 dark:bg-n-solid-2">
+        <p class="mb-2 text-sm">{{ $t('RESET_PASSWORD.COPY_LINK_HELP') }}</p>
+        <div class="flex items-center gap-2">
+          <input
+            class="flex-1 cursor-pointer select-all"
+            type="text"
+            :value="resetLink"
+            readonly
+            title="Click to copy"
+            @click="navigator.clipboard.writeText(resetLink)"
+          />
+        </div>
       </div>
       <p class="mt-4 -mb-1 text-sm text-n-slate-11">
         {{ $t('RESET_PASSWORD.GO_BACK_TO_LOGIN') }}

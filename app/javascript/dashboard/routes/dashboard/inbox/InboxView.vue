@@ -28,7 +28,10 @@ const conversationById = useMapGetter('getConversationById');
 const uiFlags = useMapGetter('notifications/getUIFlags');
 const meta = useMapGetter('notifications/getMeta');
 
-const inboxId = computed(() => Number(route.params.inboxId));
+const inboxId = computed(() => {
+  const raw = route.params.inboxId;
+  return raw ? Number(raw) : Number(currentChat.value?.inbox_id || 0);
+});
 const conversationId = computed(() => Number(route.params.id));
 
 const activeSortOrder = computed(() => {
@@ -102,10 +105,15 @@ const openNotification = async notificationItem => {
       unreadCount,
     });
 
-    router.push({
-      name: 'inbox_view_conversation',
-      params: { type: 'conversation', id: conversationIdFromNotification },
-    });
+    const currentInboxId = route.params.inboxId ? Number(route.params.inboxId) : null;
+    const name = currentInboxId
+      ? 'inbox_view_conversation_inbox'
+      : 'inbox_view_conversation';
+    const params = currentInboxId
+      ? { inboxId: currentInboxId, type: 'conversation', id: conversationIdFromNotification }
+      : { type: 'conversation', id: conversationIdFromNotification };
+
+    router.push({ name, params });
   } catch {
     // error
   }

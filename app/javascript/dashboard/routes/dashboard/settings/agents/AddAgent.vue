@@ -77,9 +77,9 @@ const addAgent = async () => {
       payload.role = selectedRole.value.name;
     }
 
-    await store.dispatch('agents/create', payload);
-    useAlert(t('AGENT_MGMT.ADD.API.SUCCESS_MESSAGE'));
-    emit('close');
+  const createdAgent = await store.dispatch('agents/createWithResponse', payload);
+  invitationUrl.value = createdAgent?.invitation_url || '';
+  useAlert(t('AGENT_MGMT.ADD.API.SUCCESS_MESSAGE'));
   } catch (error) {
     const {
       response: {
@@ -100,6 +100,19 @@ const addAgent = async () => {
     useAlert(errorResponse || attrError || errorMessage);
   }
 };
+
+const invitationUrl = ref('');
+const copyInvitation = async e => {
+  if (!invitationUrl.value) return;
+  try {
+    // select input text if event provided
+    if (e && e.target && typeof e.target.select === 'function') {
+      e.target.select();
+    }
+    await navigator.clipboard.writeText(invitationUrl.value);
+    useAlert(t('AGENT_MGMT.ADD.COPIED_LINK'));
+  } catch (_) {}
+};
 </script>
 
 <template>
@@ -108,7 +121,7 @@ const addAgent = async () => {
       :header-title="$t('AGENT_MGMT.ADD.TITLE')"
       :header-content="$t('AGENT_MGMT.ADD.DESC')"
     />
-    <form class="flex flex-col items-start w-full" @submit.prevent="addAgent">
+  <form class="flex flex-col items-start w-full" @submit.prevent="addAgent">
       <div class="w-full">
         <label :class="{ error: v$.agentName.$error }">
           {{ $t('AGENT_MGMT.ADD.FORM.NAME.LABEL') }}
@@ -145,6 +158,20 @@ const addAgent = async () => {
             @input="v$.agentEmail.$touch"
           />
         </label>
+      </div>
+
+      <div v-if="invitationUrl" class="w-full px-0 py-3 mb-0 rounded bg-n-solid-1 dark:bg-n-solid-2">
+        <label class="block mb-1 text-sm">{{ $t('AGENT_MGMT.ADD.INVITE_LINK_LABEL') }}</label>
+        <div class="flex items-center gap-2">
+          <input
+            class="flex-1 cursor-pointer select-all"
+            type="text"
+            :value="invitationUrl"
+            readonly
+            title="Click to copy"
+            @click="copyInvitation($event)"
+          />
+        </div>
       </div>
 
       <div class="flex flex-row justify-end w-full gap-2 px-0 py-2">
