@@ -53,6 +53,11 @@ export default {
       this.generatedContent = await this.processEvent(type);
       this.isGenerating = false;
     },
+    regenerate() {
+      // Only for AI Direct: re-run generation with the same option
+      this.recordAnalytics(this.aiOption, { action: 'regenerate' });
+      this.generateAIContent(this.aiOption);
+    },
     applyText() {
       this.recordAnalytics(this.aiOption);
       this.$emit('applyText', this.generatedContent);
@@ -94,6 +99,15 @@ export default {
             $t('INTEGRATION_SETTINGS.OPEN_AI.ASSISTANCE_MODAL.BUTTONS.CANCEL')
           "
           @click.prevent="onClose"
+        />
+        <NextButton
+          v-if="aiOption === 'ai_direct'"
+          type="button"
+          :disabled="isGenerating"
+          :label="
+            $t('INTEGRATION_SETTINGS.OPEN_AI.ASSISTANCE_MODAL.BUTTONS.REGENERATE')
+          "
+          @click.prevent="regenerate"
         />
         <NextButton
           type="submit"

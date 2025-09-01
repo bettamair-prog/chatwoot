@@ -102,6 +102,16 @@ const createNonDraftMessageAIAssistActions = (t, replyMode) => {
 const createDraftMessageAIAssistActions = t => {
   return [
     {
+      label: t('INTEGRATION_SETTINGS.OPEN_AI.OPTIONS.AI_DIRECT'),
+      key: 'ai_direct',
+      icon: ICON_AI_ASSIST,
+    },
+    {
+      label: t('INTEGRATION_SETTINGS.OPEN_AI.OPTIONS.TRANSLATE_TO_SPANISH'),
+      key: 'translate_to_spanish',
+      icon: ICON_AI_ASSIST,
+    },
+    {
       label: t('INTEGRATION_SETTINGS.OPEN_AI.OPTIONS.REPHRASE'),
       key: 'rephrase',
       icon: ICON_AI_ASSIST,
@@ -134,11 +144,6 @@ const createDraftMessageAIAssistActions = t => {
     {
       label: t('INTEGRATION_SETTINGS.OPEN_AI.OPTIONS.SIMPLIFY'),
       key: 'simplify',
-      icon: ICON_AI_ASSIST,
-    },
-    {
-      label: t('INTEGRATION_SETTINGS.OPEN_AI.OPTIONS.TRANSLATE_TO_SPANISH'),
-      key: 'translate_to_spanish',
       icon: ICON_AI_ASSIST,
     },
   ];

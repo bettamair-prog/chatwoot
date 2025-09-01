@@ -1,5 +1,5 @@
 class Llm::BaseOpenAiService
-  DEFAULT_MODEL = 'gpt-4o-mini'.freeze
+  DEFAULT_MODEL = InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_MODEL')&.value.presence || 'gpt-4o-mini'.freeze
 
   def initialize
     @client = OpenAI::Client.new(

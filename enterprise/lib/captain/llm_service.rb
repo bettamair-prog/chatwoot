@@ -11,7 +11,7 @@ class Captain::LlmService
 
   def call(messages, functions = [])
     openai_params = {
-      model: 'gpt-4o',
+      model: model_name,
       response_format: { type: 'json_object' },
       messages: messages
     }
@@ -21,6 +21,12 @@ class Captain::LlmService
     handle_response(response)
   rescue StandardError => e
     handle_error(e)
+  end
+
+  private
+
+  def model_name
+    InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_MODEL')&.value.presence || 'gpt-4o-mini'
   end
 
   private

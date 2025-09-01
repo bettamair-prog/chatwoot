@@ -7,6 +7,18 @@ class Api::V1::Accounts::Integrations::AppsController < Api::V1::Accounts::BaseC
 
   def show; end
 
+  def openai_prompts
+    prompts = {}
+    prompt_files = ['ai_direct', 'reply', 'summary']
+    
+    prompt_files.each do |file_name|
+      path = Rails.root.join('lib/integrations/openai/openai_prompts', "#{file_name}.txt")
+      prompts[file_name] = path.read if path.exist?
+    end
+    
+    render json: { prompts: prompts }
+  end
+
   private
 
   def fetch_apps

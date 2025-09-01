@@ -710,6 +710,12 @@ export default {
           console.log('ℹ️ ReplyBox: No response body; keeping optimistic selection');
         }
         
+        // Try to switch to the conversation in the selected inbox if it exists
+        const targetConversation = this.$store.state.conversations.allConversations.find(c => c.contact_id === this.currentChat.contact_id && c.inbox_id === selectedInbox.id);
+        if (targetConversation) {
+          this.$store.dispatch('conversations/setActiveChat', { data: targetConversation });
+        }
+        
         // Show success message
         this.$store.dispatch('notifications/show', {
           message: this.$t('CONVERSATION.CHANNEL_SWITCHED', { 
@@ -1021,6 +1027,16 @@ export default {
         emitter.emit(BUS_EVENTS.MESSAGE_SENT);
         this.removeFromDraft();
         this.sendMessageAnalyticsData(messagePayload.private);
+        
+        // If sent to a different inbox, try to switch to that conversation
+        if (this.preferredInboxIdOverride && this.preferredInboxIdOverride !== this.currentChat.inbox_id) {
+          setTimeout(() => {
+            const targetConversation = this.$store.state.conversations.allConversations.find(c => c.contact_id === this.currentChat.contact_id && c.inbox_id === this.preferredInboxIdOverride);
+            if (targetConversation) {
+              this.$store.dispatch('conversations/setActiveChat', { data: targetConversation });
+            }
+          }, 100);
+        }
       } catch (error) {
         const errorMessage =
           error?.response?.data?.error || this.$t('CONVERSATION.MESSAGE_ERROR');

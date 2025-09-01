@@ -4,8 +4,18 @@ RSpec.describe Integrations::Openai::ProcessorService do
   subject { described_class.new(hook: hook, event: event) }
 
   let(:account) { create(:account) }
-  let(:hook) { create(:integrations_hook, :openai, account: account) }
-  let(:expected_headers) { { 'Authorization' => "Bearer #{hook.settings['api_key']}" } }
+  let(:hook) { c      it 'returns the friendly text' do
+        request_body = {
+          'model' => 'gpt-5-nano',
+          'messages' => [
+            { 'role' => 'system', 'content' => 'You are a helpful support agent. Please make the following response more friendly. ' \
+                                               'Ensure that the reply should be in user language.' },
+            { 'role' => 'user', 'content' => event['data']['content'] }
+          ]
+        }.to_jsontegrations_hook, :openai, account: account) }
+  let(:api_key) { 'test_openai_api_key' }
+  let(:expected_headers) { { 'Authorization' => "Bearer #{api_key}" } }
+  let!(:global_api_key) { create(:installation_config, name: 'OPENAI_API_KEY', value: api_key) }
   let(:openai_response) do
     {
       'choices' => [
@@ -35,7 +45,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the rephrased message using the tone in data' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             {
               'role' => 'system',
@@ -61,7 +71,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the suggested reply' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { role: 'system',
               content: Rails.root.join('lib/integrations/openai/openai_prompts/reply.txt').read },
@@ -83,12 +93,12 @@ RSpec.describe Integrations::Openai::ProcessorService do
     context 'when event name is summarize' do
       let(:event) { { 'name' => 'summarize', 'data' => { 'conversation_display_id' => conversation.display_id } } }
       let(:conversation_messages) do
-        "Customer #{customer_message.sender.name} : #{customer_message.content}\nAgent #{agent_message.sender.name} : #{agent_message.content}\n"
+        "Seller #{customer_message.sender.name} : #{customer_message.content}\nBuyer #{agent_message.sender.name} : #{agent_message.content}\n"
       end
 
       it 'returns the summarized message' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system',
               'content' => summary_prompt },
@@ -127,7 +137,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the corrected text' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system', 'content' => 'You are a helpful support agent. Please fix the spelling and grammar of the following response. ' \
                                                'Ensure that the reply should be in user language.' },
@@ -149,7 +159,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the shortened text' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system', 'content' => 'You are a helpful support agent. Please shorten the following response. ' \
                                                'Ensure that the reply should be in user language.' },
@@ -171,7 +181,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the expanded text' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system', 'content' => 'You are a helpful support agent. Please expand the following response. ' \
                                                'Ensure that the reply should be in user language.' },
@@ -193,7 +203,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the friendly text' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system', 'content' => 'You are a helpful support agent. Please make the following response more friendly. ' \
                                                'Ensure that the reply should be in user language.' },
@@ -215,7 +225,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the formal text' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system', 'content' => 'You are a helpful support agent. Please make the following response more formal. ' \
                                                'Ensure that the reply should be in user language.' },
@@ -237,7 +247,7 @@ RSpec.describe Integrations::Openai::ProcessorService do
 
       it 'returns the simplified text' do
         request_body = {
-          'model' => 'gpt-4o-mini',
+          'model' => 'gpt-5-nano',
           'messages' => [
             { 'role' => 'system', 'content' => 'You are a helpful support agent. Please simplify the following response. ' \
                                                'Ensure that the reply should be in user language.' },

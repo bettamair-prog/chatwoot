@@ -172,6 +172,16 @@
   display_title: 'OpenAI Model'
   description: 'The OpenAI model configured for use in Captain AI. Default: gpt-4o-mini'
   locked: false
+  type: select
+  options:
+    'gpt-5': 'GPT-5'
+    'gpt-5-nano': 'GPT-5 Nano'
+    'gpt-5-mini': 'GPT-5 Mini'
+    'gpt-4o-mini': 'GPT-4o Mini (recommended)'
+    'gpt-4o': 'GPT-4o'
+    'gpt-4-turbo': 'GPT-4 Turbo'
+    'gpt-4': 'GPT-4'
+    'gpt-3.5-turbo': 'GPT-3.5 Turbo'
 - name: CAPTAIN_OPEN_AI_ENDPOINT
   display_title: 'OpenAI API Endpoint (optional)'
   description: 'The OpenAI endpoint configured for use in Captain AI. Default: https://api.openai.com/'
@@ -188,6 +198,33 @@
   type: code
 
 # End of Captain Config
+
+# MARK: OpenAI Integration Config
+- name: OPENAI_API_KEY
+  display_title: 'OpenAI API Key'
+  description: 'The API key used to authenticate requests to OpenAI services for AI features like AI Direct, rephrasing, etc.'
+  locked: false
+  type: secret
+- name: OPENAI_MODEL
+  display_title: 'OpenAI Model'
+  description: 'The OpenAI model configured for AI features. Default: gpt-4o-mini'
+  locked: false
+  type: select
+  options:
+    'gpt-5': 'GPT-5'
+    'gpt-5-nano': 'GPT-5 Nano'
+    'gpt-5-mini': 'GPT-5 Mini'
+    'gpt-4o-mini': 'GPT-4o Mini (recommended)'
+    'gpt-4o': 'GPT-4o'
+    'gpt-4-turbo': 'GPT-4 Turbo'
+    'gpt-4': 'GPT-4'
+    'gpt-3.5-turbo': 'GPT-3.5 Turbo'
+- name: OPENAI_ENDPOINT
+  display_title: 'OpenAI API Endpoint (optional)'
+  description: 'The OpenAI endpoint configured for AI features. Default: https://api.openai.com/'
+  locked: false
+
+# End of OpenAI Integration Config
 
 # ------- Chatwoot Internal Config for Cloud ----#
 - name: CHATWOOT_INBOX_TOKEN
@@ -362,6 +399,19 @@
   locked: false
   type: secret
 # ------- End of Shopify Related Config ------- #
+
+# ------- LangFlow Integration Config ------- #
+- name: LANGFLOW_API_KEY
+  display_title: 'LangFlow API Key'
+  description: 'Global API key used to authenticate with your LangFlow instance.'
+  locked: false
+  type: secret
+- name: LANGFLOW_BASE_URL
+  display_title: 'LangFlow Base URL'
+  description: 'Base URL of your LangFlow instance. Example: https://langflow.yourdomain.com'
+  value:
+  locked: false
+# ------- End of LangFlow Integration Config ------- #
 
 # ------- Instagram Channel Related Config ------- #
 - name: INSTAGRAM_APP_ID

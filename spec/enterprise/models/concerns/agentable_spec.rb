@@ -32,7 +32,7 @@ RSpec.describe Concerns::Agentable do
 
   let(:dummy_instance) { dummy_class.new }
   let(:mock_agents_agent) { instance_double(Agents::Agent) }
-  let(:mock_installation_config) { instance_double(InstallationConfig, value: 'gpt-4-turbo') }
+  let(:mock_installation_config) { instance_double(InstallationConfig, value: 'gpt-5') }
 
   before do
     allow(Agents::Agent).to receive(:new).and_return(mock_agents_agent)
@@ -46,7 +46,7 @@ RSpec.describe Concerns::Agentable do
         name: 'Test Agent',
         instructions: instance_of(Proc),
         tools: [],
-        model: 'gpt-4-turbo',
+        model: 'gpt-5',
         temperature: 0.8,
         response_schema: Captain::ResponseSchema
       )
@@ -138,19 +138,19 @@ RSpec.describe Concerns::Agentable do
 
   describe '#agent_model' do
     it 'returns value from InstallationConfig when present' do
-      expect(dummy_instance.send(:agent_model)).to eq('gpt-4-turbo')
+      expect(dummy_instance.send(:agent_model)).to eq('gpt-5')
     end
 
     it 'returns default model when config not found' do
       allow(InstallationConfig).to receive(:find_by).and_return(nil)
 
-      expect(dummy_instance.send(:agent_model)).to eq('gpt-4.1-mini')
+      expect(dummy_instance.send(:agent_model)).to eq('gpt-5-nano')
     end
 
     it 'returns default model when config value is nil' do
       allow(mock_installation_config).to receive(:value).and_return(nil)
 
-      expect(dummy_instance.send(:agent_model)).to eq('gpt-4.1-mini')
+      expect(dummy_instance.send(:agent_model)).to eq('gpt-5-nano')
     end
   end
 

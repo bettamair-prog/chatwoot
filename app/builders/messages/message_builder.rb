@@ -19,7 +19,8 @@ class Messages::MessageBuilder
   def perform
   # Allow routing via a different inbox/channel when preferred_inbox_id is provided
   target_conv = resolve_target_conversation
-  @conversation = target_conv if target_conv
+  @target_conversation = target_conv
+  # @conversation = target_conv if target_conv
 
   @message = @conversation.messages.build(message_params)
     process_attachments
@@ -144,7 +145,7 @@ class Messages::MessageBuilder
 
   def message_params
   # Inbox must match the target conversation to keep data consistent
-  inbox_id = @conversation.inbox_id
+  inbox_id = @target_conversation ? @target_conversation.inbox_id : @conversation.inbox_id
   Rails.logger.info "[MessageBuilder] Using inbox_id: #{inbox_id} (preferred: #{@params[:preferred_inbox_id]}, conversation: #{@conversation.inbox_id})"
     
     {

@@ -29,13 +29,14 @@ class OpenAIAPI extends ApiClient {
       'summarize',
       'reply_suggestion',
       'label_suggestion',
+      'ai_direct',
     ];
 
     /**
      * The message events supported by the API.
      * @type {string[]}
      */
-    this.message_events = ['rephrase'];
+  this.message_events = ['rephrase'];
   }
 
   /**
@@ -57,9 +58,11 @@ class OpenAIAPI extends ApiClient {
       content,
     };
 
-    if (this.conversation_events.includes(type)) {
+  if (this.conversation_events.includes(type)) {
       data = {
         conversation_display_id: conversationId,
+    // include optional content when provided (e.g., ai_direct instruction)
+    content,
       };
     }
 

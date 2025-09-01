@@ -33,7 +33,7 @@ class ActionCableListener < BaseListener
   def message_created(event)
     message, account = extract_message_and_account(event)
     conversation = message.conversation
-    tokens = user_tokens(account, conversation.inbox.members) + contact_tokens(conversation.contact_inbox, message)
+    tokens = user_tokens(account, message.inbox.members) + contact_tokens(conversation.contact_inbox, message)
 
     broadcast(account, tokens, MESSAGE_CREATED, message.push_event_data)
   end
@@ -41,7 +41,7 @@ class ActionCableListener < BaseListener
   def message_updated(event)
     message, account = extract_message_and_account(event)
     conversation = message.conversation
-    tokens = user_tokens(account, conversation.inbox.members) + contact_tokens(conversation.contact_inbox, message)
+    tokens = user_tokens(account, message.inbox.members) + contact_tokens(conversation.contact_inbox, message)
 
     broadcast(account, tokens, MESSAGE_UPDATED, message.push_event_data.merge(previous_changes: event.data[:previous_changes]))
   end
@@ -49,7 +49,7 @@ class ActionCableListener < BaseListener
   def first_reply_created(event)
     message, account = extract_message_and_account(event)
     conversation = message.conversation
-    tokens = user_tokens(account, conversation.inbox.members)
+    tokens = user_tokens(account, message.inbox.members)
 
     broadcast(account, tokens, FIRST_REPLY_CREATED, message.push_event_data)
   end
@@ -180,8 +180,14 @@ class ActionCableListener < BaseListener
   end
 
   def contact_tokens(contact_inbox, message)
-    return [] if message.private?
-    return [] if message.activity?
+    return [] if message&.private?
+    return [] if message&.activity?
+    return [] if contact_inbox.nil?
+
+    # Use contact_inbox for message.inbox if different
+    if message && message.inbox_id != contact_inbox.inbox_id
+      contact_inbox = message.conversation.contact.contact_inboxes.find_by(inbox_id: message.inbox_id)
+    end
     return [] if contact_inbox.nil?
 
     contact_inbox_tokens(contact_inbox)

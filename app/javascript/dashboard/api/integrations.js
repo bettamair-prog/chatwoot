@@ -40,6 +40,10 @@ class IntegrationsAPI extends ApiClient {
     );
   }
 
+  getOpenAIPrompts() {
+    return axios.get(`${this.baseUrl()}/integrations/apps/openai_prompts`);
+  }
+
   showHook(hookId) {
     return axios.get(`${this.baseUrl()}/integrations/hooks/${hookId}`);
   }

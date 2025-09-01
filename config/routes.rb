@@ -257,7 +257,11 @@ Rails.application.routes.draw do
 
           resources :webhooks, only: [:index, :create, :update, :destroy]
           namespace :integrations do
-            resources :apps, only: [:index, :show]
+            resources :apps, only: [:index, :show] do
+              collection do
+                get :openai_prompts
+              end
+            end
             resources :hooks, only: [:show, :create, :update, :destroy] do
               member do
                 post :process_event

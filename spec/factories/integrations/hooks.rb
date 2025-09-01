@@ -24,7 +24,7 @@ FactoryBot.define do
 
     trait :openai do
       app_id { 'openai' }
-      settings { { api_key: 'api_key' } }
+      settings { { label_suggestion: true } }
     end
 
     trait :linear do

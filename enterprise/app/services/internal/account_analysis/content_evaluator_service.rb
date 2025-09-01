@@ -2,7 +2,7 @@ class Internal::AccountAnalysis::ContentEvaluatorService < Llm::BaseOpenAiServic
   def initialize
     super()
 
-    @model = 'gpt-4o-mini'.freeze
+    @model = self.class::DEFAULT_MODEL
   end
 
   def evaluate(content)

@@ -1,12 +1,10 @@
 class Integrations::OpenaiBaseService
-  # gpt-4o-mini supports 128,000 tokens
-  # 1 token is approx 4 characters
-  # sticking with 120000 to be safe
-  # 120000 * 4 = 480,000 characters (rounding off downwards to 400,000 to be safe)
+  # gpt-5-nano supports advanced token limits
+  # Using conservative token limit for compatibility
   TOKEN_LIMIT = 400_000
-  GPT_MODEL = ENV.fetch('OPENAI_GPT_MODEL', 'gpt-4o-mini').freeze
+  GPT_MODEL = InstallationConfig.find_by(name: 'OPENAI_MODEL')&.value.presence || ENV.fetch('OPENAI_GPT_MODEL', 'gpt-4o-mini').freeze
 
-  ALLOWED_EVENT_NAMES = %w[rephrase summarize reply_suggestion fix_spelling_grammar shorten expand make_friendly make_formal simplify].freeze
+  ALLOWED_EVENT_NAMES = %w[rephrase summarize reply_suggestion fix_spelling_grammar shorten expand make_friendly make_formal simplify ai_direct].freeze
   CACHEABLE_EVENTS = %w[].freeze
 
   pattr_initialize [:hook!, :event!]
@@ -81,15 +79,39 @@ class Integrations::OpenaiBaseService
   end
 
   def api_url
-    endpoint = InstallationConfig.find_by(name: 'CAPTAIN_OPEN_AI_ENDPOINT')&.value || 'https://api.openai.com/'
-    endpoint = endpoint.chomp('/')
-    "#{endpoint}/v1/chat/completions"
+    # Check global OpenAI endpoint setting first
+    global_endpoint = InstallationConfig.find_by(name: 'OPENAI_ENDPOINT')&.value.presence
+    return "#{global_endpoint}/v1/chat/completions" if global_endpoint
+
+    # Default to standard OpenAI API endpoint
+    'https://api.openai.com/v1/chat/completions'
+  end
+
+  def selected_model
+    # First check global OpenAI model setting
+    global_model = InstallationConfig.find_by(name: 'OPENAI_MODEL')&.value.presence
+    return global_model if global_model
+
+    # Finally fallback to environment variable or default (no individual hook settings)
+    GPT_MODEL
+  end
+
+  def selected_api_key
+    # Only use global OpenAI API key setting from SuperAdmin
+    global_api_key = InstallationConfig.find_by(name: 'OPENAI_API_KEY')&.value.presence
+    return global_api_key if global_api_key
+
+    # If no global API key is configured, return nil (will cause error)
+    nil
   end
 
   def make_api_call(body)
+    api_key = selected_api_key
+    return { error: 'OpenAI API key not configured in SuperAdmin settings', error_code: 401 } unless api_key.present?
+
     headers = {
       'Content-Type' => 'application/json',
-      'Authorization' => "Bearer #{hook.settings['api_key']}"
+      'Authorization' => "Bearer #{api_key}"
     }
 
     Rails.logger.info("OpenAI API request: #{body}")

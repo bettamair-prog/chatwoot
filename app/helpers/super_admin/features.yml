@@ -5,33 +5,33 @@
 captain:
   name: 'Captain'
   description: 'Enable AI-powered conversations with your customers.'
-  enabled: <%= (ChatwootHub.pricing_plan != 'community') %>
+  enabled: true  # Temporarily enabled for testing
   icon: 'icon-captain'
   config_key: 'captain'
   enterprise: true
 custom_branding:
   name: 'Custom Branding'
   description: 'Apply your own branding to this installation.'
-  enabled: <%= (ChatwootHub.pricing_plan != 'community') %>
+  enabled: true  # Temporarily enabled for testing
   icon: 'icon-paint-brush-line'
   config_key: 'custom_branding'
   enterprise: true
 agent_capacity:
   name: 'Agent Capacity'
   description: 'Set limits to auto-assigning conversations to your agents.'
-  enabled: <%= (ChatwootHub.pricing_plan != 'community') %>
+  enabled: true  # Temporarily enabled for testing
   icon: 'icon-hourglass-line'
   enterprise: true
 audit_logs:
   name: 'Audit Logs'
   description: 'Track and trace account activities with ease with detailed audit logs.'
-  enabled: <%= (ChatwootHub.pricing_plan != 'community') %>
+  enabled: true  # Temporarily enabled for testing
   icon: 'icon-menu-search-line'
   enterprise: true
 disable_branding:
   name: 'Disable Branding'
   description: 'Disable branding on live-chat widget and external emails.'
-  enabled: <%= (ChatwootHub.pricing_plan != 'community') %>
+  enabled: true  # Temporarily enabled for testing
   icon: 'icon-sailbot-fill'
   enterprise: true
 
@@ -132,3 +132,17 @@ shopify:
   enabled: true
   icon: 'icon-shopify'
   config_key: 'shopify'
+
+# ------- Custom Integrations ------- #
+langflow:
+  name: 'LangFlow'
+  description: 'Global settings for the LangFlow integration'
+  enabled: true
+  icon: 'icon-robot-line'
+  config_key: 'langflow'
+openai:
+  name: 'OpenAI'
+  description: 'Global settings for OpenAI integrations and AI features'
+  enabled: true
+  icon: 'icon-openai'
+  config_key: 'openai'

@@ -10,6 +10,7 @@ import SettingsContent from '../Wrapper.vue';
 import Linear from './Linear.vue';
 import Notion from './Notion.vue';
 import Shopify from './Shopify.vue';
+import OpenAIPrompts from './OpenAIPrompts.vue';
 
 export default {
   routes: [
@@ -95,6 +96,14 @@ export default {
           path: 'langflow',
           name: 'settings_integrations_langflow',
           component: () => import('./Langflow.vue'),
+          meta: {
+            permissions: ['administrator'],
+          },
+        },
+        {
+          path: 'openai',
+          name: 'settings_integrations_openai',
+          component: OpenAIPrompts,
           meta: {
             permissions: ['administrator'],
           },

@@ -83,9 +83,18 @@ class Integrations::Langflow::ProcessorService
   def request_headers
     {
       'Content-Type' => 'application/json',
-      'Authorization' => "Bearer #{hook.settings['api_key']}",
-      'X-API-Key' => hook.settings['api_key']
+      'Authorization' => "Bearer #{api_key}",
+      'X-API-Key' => api_key
     }
+  end
+
+  def api_key
+    # Use global LangFlow API key from Super Admin settings first
+    global_api_key = InstallationConfig.find_by(name: 'LANGFLOW_API_KEY')&.value
+    return global_api_key if global_api_key.present?
+
+    # Fallback to individual hook settings (for backward compatibility)
+    hook.settings['api_key']
   end
 
   def build_request_body

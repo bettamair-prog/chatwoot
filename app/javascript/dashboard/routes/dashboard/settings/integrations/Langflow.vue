@@ -157,7 +157,6 @@ const handleLangflowSubmit = async () => {
       app_id: 'langflow',
       status: 'enabled',
       settings: {
-        api_key: apiKey.value,
         enabled: true
       }
     };

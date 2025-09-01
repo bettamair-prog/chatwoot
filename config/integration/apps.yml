@@ -34,20 +34,21 @@ openai:
       'type': 'object',
       'properties':
         {
-          'api_key': { 'type': 'string' },
           'label_suggestion': { 'type': 'boolean' },
+          'prompts': {
+            'type': 'object',
+            'properties': {
+              'ai_direct': { 'type': 'string' },
+              'reply': { 'type': 'string' },
+              'summary': { 'type': 'string' }
+            },
+            'additionalProperties': false
+          }
         },
-      'required': ['api_key'],
       'additionalProperties': false,
     }
   settings_form_schema:
     [
-      {
-        'label': 'API Key',
-        'type': 'text',
-        'name': 'api_key',
-        'validation': 'required',
-      },
       {
         'label': 'Show label suggestions',
         'type': 'checkbox',
@@ -55,7 +56,7 @@ openai:
         'validation': '',
       },
     ]
-  visible_properties: ['api_key', 'label_suggestion']
+  visible_properties: ['label_suggestion']
 langflow:
   id: langflow
   logo: langflow.png
@@ -65,8 +66,6 @@ langflow:
   settings_json_schema:
     type: object
     properties:
-      api_key:
-        type: string
       base_url:
         type: string
       flow_id:
@@ -99,15 +98,9 @@ langflow:
         type: integer
         minimum: 1
         maximum: 10
-    required:
-      - api_key
+    required: []
     additionalProperties: false
   settings_form_schema:
-    - label: API Key
-      type: text
-      name: api_key
-      validation: required
-      help: Your Langflow API key
     - label: Base URL
       type: text
       name: base_url

@@ -6,6 +6,12 @@
         "MESSAGE": "Are you sure you want to delete the Langflow integration? This will disable all Langflow-powered features."
       }
     },
+    "OPENAI": {
+      "DELETE": {
+        "TITLE": "Delete OpenAI Integration",
+        "MESSAGE": "Are you sure you want to delete the OpenAI integration? This will disable all OpenAI-powered features including AI Direct, Reply Suggestion, and Summary."
+      }
+    },
     "SHOPIFY": {
       "DELETE": {
         "TITLE": "Delete Shopify Integration",
@@ -148,7 +154,8 @@
         "MAKE_FRIENDLY": "Change message tone to friendly",
         "MAKE_FORMAL": "Use formal tone",
         "SIMPLIFY": "Simplify",
-        "TRANSLATE_TO_SPANISH": "Translate to Spanish"
+  "TRANSLATE_TO_SPANISH": "Translate to Spanish",
+  "AI_DIRECT": "AI Direct"
       },
       "ASSISTANCE_MODAL": {
         "DRAFT_TITLE": "Draft content",
@@ -156,7 +163,8 @@
         "AI_WRITING": "AI is writing",
         "BUTTONS": {
           "APPLY": "Use this suggestion",
-          "CANCEL": "Cancel"
+          "CANCEL": "Cancel",
+          "REGENERATE": "Regenerate"
         }
       },
       "CTA_MODAL": {

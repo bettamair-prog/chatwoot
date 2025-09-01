@@ -220,7 +220,11 @@ class LangflowAudioService
   end
 
   def get_api_key
-    # Find the API key from any Langflow hook (they should all share the same API key)
+    # Use global LangFlow API key from Super Admin settings first
+    global_api_key = InstallationConfig.find_by(name: 'LANGFLOW_API_KEY')&.value
+    return global_api_key if global_api_key.present?
+
+    # Fallback to individual hook settings (for backward compatibility)
     api_key_hook = account.hooks.find_by(
       app_id: 'langflow',
       status: 'enabled'
@@ -248,7 +252,7 @@ class LangflowAudioService
     delete_url = build_delete_url_by_id(file_id)
     return false unless delete_url
 
-    api_key = @langflow_hook.settings['api_key']
+    api_key = get_api_key
     return false unless api_key
 
     begin

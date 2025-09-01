@@ -213,7 +213,6 @@ const handleSubmit = async () => {
       app_id: 'langflow',
       status: 'enabled',
       settings: {
-        api_key: props.apiKey,
         endpoint_name: endpointName.value,
         endpoint_url: endpointUrl.value,
         endpoint_type: endpointType.value,

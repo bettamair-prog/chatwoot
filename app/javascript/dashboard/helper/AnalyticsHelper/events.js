@@ -94,6 +94,7 @@ export const OPEN_AI_EVENTS = Object.freeze({
   MAKE_FRIENDLY: 'OpenAI: Used make friendly',
   MAKE_FORMAL: 'OpenAI: Used make formal',
   SIMPLIFY: 'OpenAI: Used simplify',
+  AI_DIRECT: 'OpenAI: Used AI Direct',
   APPLY_LABEL_SUGGESTION: 'OpenAI: Apply label from suggestion',
   DISMISS_LABEL_SUGGESTION: 'OpenAI: Dismiss label suggestions',
   ADDED_AI_INTEGRATION_VIA_CTA_BUTTON:
