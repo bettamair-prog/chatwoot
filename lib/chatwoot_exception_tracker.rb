@@ -12,11 +12,22 @@ class ChatwootExceptionTracker
   end
 
   def capture_exception
-    capture_exception_with_sentry if ENV['SENTRY_DSN'].present?
+    capture_exception_with_sentry if sentry_enabled?
     Rails.logger.error @exception
   end
 
   private
+
+  def sentry_enabled?
+    telemetry_disabled = ENV['DISABLE_TELEMETRY'] == 'true'
+    raw_dsn = ENV['SENTRY_DSN']
+    sanitized_dsn = raw_dsn.to_s.strip.sub(/\A["']/, '').sub(/["']\z/, '')
+    return false if telemetry_disabled
+    return false if sanitized_dsn.blank?
+    # Ensure Sentry is initialized; avoid calling when no client is configured
+    return false unless defined?(Sentry)
+    true
+  end
 
   def capture_exception_with_sentry
     Sentry.with_scope do |scope|

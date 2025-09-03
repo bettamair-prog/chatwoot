@@ -1,6 +1,13 @@
 class Internal::ReconcilePlanConfigService
   def perform
+    # Always clear any previous warning banner
     remove_premium_config_reset_warning
+
+    # Skip any premium enforcement when self-hosted hardening flags are set
+    if ENV['DISABLE_CHATWOOT_HUB'] == 'true' || ENV['DISABLE_PREMIUM_ENFORCEMENT'] == 'true'
+      return
+    end
+
     return if ChatwootHub.pricing_plan != 'community'
 
     create_premium_config_reset_warning if premium_config_reset_required?

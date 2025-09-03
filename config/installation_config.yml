@@ -226,6 +226,25 @@
 
 # End of OpenAI Integration Config
 
+# MARK: Langflow Integration Config
+- name: LANGFLOW_MAX_CONCURRENT_REQUESTS
+  display_title: 'Langflow: Max Concurrent Requests'
+  description: 'Global cap for concurrent Langflow translation requests. If set, this overrides the per-endpoint value from the integration modal. Allowed range: 1-10.'
+  value: 1
+  locked: false
+  type: select
+  options:
+    '1': '1 worker'
+    '2': '2 workers'
+    '3': '3 workers'
+    '4': '4 workers'
+    '5': '5 workers'
+    '6': '6 workers'
+    '7': '7 workers'
+    '8': '8 workers'
+    '9': '9 workers'
+    '10': '10 workers'
+
 # ------- Chatwoot Internal Config for Cloud ----#
 - name: CHATWOOT_INBOX_TOKEN
   value:

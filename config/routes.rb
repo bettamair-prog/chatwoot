@@ -579,8 +579,11 @@ Rails.application.routes.draw do
       resources :platform_apps, only: [:index, :new, :create, :show, :edit, :update, :destroy]
       resource :instance_status, only: [:show]
 
-      resource :settings, only: [:show] do
-        get :refresh, on: :collection
+      resource :settings, only: [:show]
+      unless ENV['DISABLE_CHATWOOT_HUB'] == 'true' || ENV['DISABLE_VERSION_CHECK'] == 'true'
+        resource :settings, only: [] do
+          get :refresh, on: :collection
+        end
       end
 
       # resources that doesn't appear in primary navigation in super admin

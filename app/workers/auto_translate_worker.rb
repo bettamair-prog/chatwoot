@@ -53,10 +53,9 @@ class AutoTranslateWorker
     ).call
     
     if result[:success] && result[:output].present?
-      # Save translation without triggering update events
-      translations = (message.translations || {}).merge(target_language => result[:output])
-      message.instance_variable_set(:@skip_update_events, true)
-      message.update!(translations: translations)
+  # Save translation; allow normal update events for UI refresh
+  translations = (message.translations || {}).merge(target_language => result[:output])
+  message.update!(translations: translations)
       
       Rails.logger.info "[AutoTranslateWorker] Successfully translated message #{message.id}"
     else

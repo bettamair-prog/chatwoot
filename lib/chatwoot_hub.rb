@@ -9,13 +9,16 @@ class ChatwootHub
   CAPTAIN_ACCOUNTS_URL = "#{BASE_URL}/instance_captain_accounts".freeze
 
   def self.installation_identifier
+  # Do not create or expose identifiers if hub is disabled
+  return nil if ENV['DISABLE_CHATWOOT_HUB'] == 'true'
     identifier = InstallationConfig.find_by(name: 'INSTALLATION_IDENTIFIER')&.value
     identifier ||= InstallationConfig.create!(name: 'INSTALLATION_IDENTIFIER', value: SecureRandom.uuid).value
     identifier
   end
 
   def self.billing_url
-    "#{BILLING_URL}?installation_identifier=#{installation_identifier}"
+  return nil if ENV['DISABLE_CHATWOOT_HUB'] == 'true'
+  "#{BILLING_URL}?installation_identifier=#{installation_identifier}"
   end
 
   def self.pricing_plan
@@ -65,6 +68,8 @@ class ChatwootHub
   end
 
   def self.sync_with_hub
+  # Global kill-switch to prevent any outbound calls to Chatwoot Hub
+  return {} if ENV['DISABLE_CHATWOOT_HUB']
     begin
       info = instance_config
       info = info.merge(instance_metrics) unless ENV['DISABLE_TELEMETRY']
@@ -79,6 +84,8 @@ class ChatwootHub
   end
 
   def self.register_instance(company_name, owner_name, owner_email)
+  # Respect global hub disable
+  return if ENV['DISABLE_CHATWOOT_HUB']
     info = { company_name: company_name, owner_name: owner_name, owner_email: owner_email, subscribed_to_mailers: true }
     RestClient.post(REGISTRATION_URL, info.merge(instance_config).to_json, { content_type: :json, accept: :json })
   rescue *ExceptionList::REST_CLIENT_EXCEPTIONS => e
@@ -88,6 +95,8 @@ class ChatwootHub
   end
 
   def self.send_push(fcm_options)
+  # Respect global hub disable
+  return if ENV['DISABLE_CHATWOOT_HUB']
     info = { fcm_options: fcm_options }
     RestClient.post(PUSH_NOTIFICATION_URL, info.merge(instance_config).to_json, { content_type: :json, accept: :json })
   rescue *ExceptionList::REST_CLIENT_EXCEPTIONS => e
@@ -97,6 +106,8 @@ class ChatwootHub
   end
 
   def self.get_captain_settings(account)
+  # Respect global hub disable
+  return if ENV['DISABLE_CHATWOOT_HUB']
     info = {
       installation_identifier: installation_identifier,
       chatwoot_account_id: account.id,
@@ -108,7 +119,8 @@ class ChatwootHub
   end
 
   def self.emit_event(event_name, event_data)
-    return if ENV['DISABLE_TELEMETRY']
+  # Respect telemetry disable and global hub disable
+  return if ENV['DISABLE_TELEMETRY'] || ENV['DISABLE_CHATWOOT_HUB']
 
     info = { event_name: event_name, event_data: event_data }
     RestClient.post(EVENTS_URL, info.merge(instance_config).to_json, { content_type: :json, accept: :json })

@@ -43,21 +43,13 @@ class LangflowAutoTranslateJob < ApplicationJob
     result = service.call
     
     if result[:success]
-      # Update message with translation
-      translations = message.translations || {}
-      translations[target_language] = result[:output]
-      
-      message.update!(translations: translations)
+  # Update message with translation and allow normal update callbacks
+  translations = message.translations || {}
+  translations[target_language] = result[:output]
+  message.update!(translations: translations)
       
       Rails.logger.info "✅ [AUTO_TRANSLATE] Successfully translated message #{message.id} to #{target_language}"
       Rails.logger.info "🔄 [AUTO_TRANSLATE] Translation: #{result[:output]}"
-      
-      # Broadcast the updated message to update UI
-      Rails.application.config.dispatcher.dispatch(
-        'message.updated',
-        Time.zone.now,
-        message: message
-      )
     else
       error_message = result[:error] || 'Unknown error'
       Rails.logger.error "❌ [AUTO_TRANSLATE] Failed to translate message #{message.id}: #{error_message}"

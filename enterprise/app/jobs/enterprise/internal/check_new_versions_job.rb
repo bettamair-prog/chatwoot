@@ -25,6 +25,7 @@ module Enterprise::Internal::CheckNewVersionsJob
   end
 
   def reconcile_premium_config_and_features
-    Internal::ReconcilePlanConfigService.new.perform
+  return if ENV['DISABLE_CHATWOOT_HUB'] == 'true' || ENV['DISABLE_PREMIUM_ENFORCEMENT'] == 'true'
+  Internal::ReconcilePlanConfigService.new.perform
   end
 end

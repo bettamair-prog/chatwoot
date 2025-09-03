@@ -38,6 +38,15 @@ class WebhookListener < BaseListener
 
     return unless message.webhook_sendable?
 
+    # Suppress API inbox webhooks for translation-only updates
+    previous_changes = event.data[:previous_changes] || {}
+    if translation_only_update?(previous_changes)
+      payload = message.webhook_data.merge(event: __method__.to_s)
+      # Send to account-level webhooks only; skip API inbox webhook
+      deliver_account_webhooks(payload, inbox.account)
+      return
+    end
+
     payload = message.webhook_data.merge(event: __method__.to_s)
     deliver_webhook_payloads(payload, inbox)
   end
@@ -125,5 +134,22 @@ class WebhookListener < BaseListener
   def deliver_webhook_payloads(payload, inbox)
     deliver_account_webhooks(payload, inbox.account)
     deliver_api_inbox_webhooks(payload, inbox)
+  end
+
+  def translation_only_update?(previous_changes)
+    return false if previous_changes.blank?
+
+    # Ignore timestamp noise
+    changed_keys = previous_changes.keys - ['updated_at']
+
+    # If the only significant change is to the translations payload, treat as translation-only
+    return true if changed_keys == ['translations']
+
+    # In some installations translations may be stored under content_attributes
+    # If so, consider it translation-only when content_attributes is the only changed key
+    return true if changed_keys == ['content_attributes'] &&
+                   previous_changes['content_attributes'].is_a?(Array)
+
+    false
   end
 end

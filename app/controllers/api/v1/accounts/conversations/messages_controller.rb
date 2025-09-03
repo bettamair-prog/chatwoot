@@ -62,10 +62,10 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     if params[:translated_content].present?
       lang = (permitted_params[:target_language].presence || 'ru').to_s
       content = params[:translated_content].to_s
-      translations = (message.translations || {}).merge(lang => content)
-  # Do not broadcast/message.updated for translation-only updates
-  message.instance_variable_set(:@skip_update_events, true)
-      message.update!(translations: translations)
+  translations = (message.translations || {}).merge(lang => content)
+  # Save translations; model will emit message.updated which the UI listens to
+  # WebhookListener will suppress API-inbox webhooks for translation-only updates
+  message.update!(translations: translations)
       render json: { id: message.id, content: content, translations: message.translations }
       return
     end
@@ -100,10 +100,8 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     if translated_content.present?
       # Always write to the standard translations accessor (backed by content_attributes)
       lang = (permitted_params[:target_language].presence || 'ru').to_s
-      translations = (message.translations || {}).merge(lang => translated_content)
-  # Do not broadcast/message.updated for translation-only updates
-  message.instance_variable_set(:@skip_update_events, true)
-      message.update!(translations: translations)
+  translations = (message.translations || {}).merge(lang => translated_content)
+  message.update!(translations: translations)
     end
 
   render json: { id: message.id, content: translated_content, translations: message.translations }

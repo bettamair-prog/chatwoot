@@ -19,5 +19,12 @@ end
 
 # https://github.com/ondrejbartas/sidekiq-cron
 Rails.application.reloader.to_prepare do
-  Sidekiq::Cron::Job.load_from_hash YAML.load_file(schedule_file) if File.exist?(schedule_file) && Sidekiq.server?
+  if File.exist?(schedule_file) && Sidekiq.server?
+    schedule = YAML.load_file(schedule_file)
+    # Remove version check job when disabled
+    if ENV['DISABLE_VERSION_CHECK'] || ENV['DISABLE_CHATWOOT_HUB']
+      schedule.delete('internal_check_new_versions_job')
+    end
+    Sidekiq::Cron::Job.load_from_hash(schedule)
+  end
 end
