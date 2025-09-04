@@ -1,3 +1,13 @@
+export const DEFAULT_INBOX_CONDITION = [
+  {
+    attribute_key: 'inbox_id',
+    filter_operator: 'equal_to',
+    values: '',
+    query_operator: 'and',
+    custom_attribute_type: '',
+  },
+];
+
 export const DEFAULT_MESSAGE_CREATED_CONDITION = [
   {
     attribute_key: 'message_type',

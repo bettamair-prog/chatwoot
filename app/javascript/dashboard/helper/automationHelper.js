@@ -6,6 +6,7 @@ import {
 import {
   DEFAULT_MESSAGE_CREATED_CONDITION,
   DEFAULT_CONVERSATION_CONDITION,
+  DEFAULT_INBOX_CONDITION,
   DEFAULT_OTHER_CONDITION,
   DEFAULT_ACTIONS,
 } from 'dashboard/constants/automation';
@@ -99,6 +100,7 @@ export const getActionOptions = ({
   teams,
   labels,
   slaPolicies,
+  inboxes,
   type,
   addNoneToListFn,
   priorityOptions,
@@ -106,6 +108,8 @@ export const getActionOptions = ({
   const actionsMap = {
     assign_agent: addNoneToListFn ? addNoneToListFn(agents) : agents,
     assign_team: addNoneToListFn ? addNoneToListFn(teams) : teams,
+    assign_inbox: inboxes,
+    assign_inbox_member: addNoneToListFn ? addNoneToListFn(agents) : agents,
     send_email_to_team: teams,
     add_label: generateConditionOptions(labels, 'title'),
     remove_label: generateConditionOptions(labels, 'title'),
@@ -179,6 +183,9 @@ export const getDefaultConditions = eventName => {
   ) {
     return DEFAULT_CONVERSATION_CONDITION;
   }
+  if (eventName === 'inbox_created') {
+    return DEFAULT_INBOX_CONDITION;
+  }
   return DEFAULT_OTHER_CONDITION;
 };
 
@@ -204,17 +211,8 @@ export const getStandardAttributeInputType = (automationTypes, event, key) => {
 export const generateAutomationPayload = payload => {
   const automation = JSON.parse(JSON.stringify(payload));
   automation.conditions[automation.conditions.length - 1].query_operator = null;
-  // If user selected inbox_id = 'any', drop that condition so it matches all inboxes
-  const normalizedConditions = automation.conditions.filter(c => {
-    if (c.attribute_key === 'inbox_id') {
-      const v = Array.isArray(c.values)
-        ? c.values.map(x => (x?.id ?? x))
-        : c.values?.id ?? c.values;
-      return !(v === 'any' || (Array.isArray(v) && v.includes('any')));
-    }
-    return true;
-  });
-  automation.conditions = filterQueryGenerator(normalizedConditions).payload;
+  // Keep the condition even if inbox_id = 'any' so it can be restored properly
+  automation.conditions = filterQueryGenerator(automation.conditions).payload;
   automation.actions = actionQueryGenerator(automation.actions);
   return automation;
 };

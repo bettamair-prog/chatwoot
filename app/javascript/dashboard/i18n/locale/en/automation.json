@@ -132,7 +132,8 @@
       "CONVERSATION_UPDATED": "Conversation Updated",
       "MESSAGE_CREATED": "Message Created",
       "CONVERSATION_RESOLVED": "Conversation Resolved",
-      "CONVERSATION_OPENED": "Conversation Opened"
+  "CONVERSATION_OPENED": "Conversation Opened",
+  "INBOX_CREATED": "Inbox Created"
     },
     "ACTIONS": {
       "ASSIGN_AGENT": "Assign to Agent",
@@ -150,7 +151,9 @@
       "ADD_PRIVATE_NOTE": "Add a Private Note",
       "CHANGE_PRIORITY": "Change Priority",
       "ADD_SLA": "Add SLA",
-      "OPEN_CONVERSATION": "Open conversation"
+  "OPEN_CONVERSATION": "Open conversation",
+  "ASSIGN_INBOX": "Assign Inbox",
+  "ASSIGN_INBOX_MEMBER": "Add Inbox Member"
     },
     "MESSAGE_TYPES": {
       "INCOMING": "Incoming Message",

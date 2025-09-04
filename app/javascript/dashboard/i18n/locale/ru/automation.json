@@ -131,8 +131,9 @@
       "CONVERSATION_CREATED": "Диалог создан",
       "CONVERSATION_UPDATED": "Диалог обновлён",
       "MESSAGE_CREATED": "Сообщение создано",
-      "CONVERSATION_RESOLVED": "Conversation Resolved",
-      "CONVERSATION_OPENED": "Conversation Opened"
+  "CONVERSATION_RESOLVED": "Диалог решён",
+  "CONVERSATION_OPENED": "Диалог открыт",
+  "INBOX_CREATED": "Входящий ящик создан"
     },
     "ACTIONS": {
       "ASSIGN_AGENT": "Назначить агента",
@@ -142,40 +143,42 @@
       "SEND_EMAIL_TO_TEAM": "Отправить Email команде",
       "SEND_EMAIL_TRANSCRIPT": "Отправить историю переписки на email",
       "MUTE_CONVERSATION": "Заглушить диалог",
-      "SNOOZE_CONVERSATION": "Включить звук диалога",
-      "RESOLVE_CONVERSATION": "Решить диалог",
+  "SNOOZE_CONVERSATION": "Отложить диалог",
+  "RESOLVE_CONVERSATION": "Закрыть диалог",
       "SEND_WEBHOOK_EVENT": "Отправить событие Webhook",
       "SEND_ATTACHMENT": "Отправить вложение",
       "SEND_MESSAGE": "Отправить сообщение",
-      "ADD_PRIVATE_NOTE": "Add a Private Note",
+  "ADD_PRIVATE_NOTE": "Добавить личную заметку",
       "CHANGE_PRIORITY": "Изменить приоритет",
       "ADD_SLA": "Добавить SLA",
-      "OPEN_CONVERSATION": "Открыть беседу"
+  "OPEN_CONVERSATION": "Открыть беседу",
+  "ASSIGN_INBOX": "Назначить ящик",
+  "ASSIGN_INBOX_MEMBER": "Добавить участника ящика"
     },
     "MESSAGE_TYPES": {
-      "INCOMING": "Incoming Message",
-      "OUTGOING": "Outgoing Message"
+  "INCOMING": "Входящее сообщение",
+  "OUTGOING": "Исходящее сообщение"
     },
     "PRIORITY_TYPES": {
       "NONE": "Ничего",
       "LOW": "Низкая",
       "MEDIUM": "Средняя",
       "HIGH": "Высокая",
-      "URGENT": "Срочность"
+  "URGENT": "Срочно"
     },
     "ATTRIBUTES": {
       "MESSAGE_TYPE": "Тип сообщения",
-      "MESSAGE_CONTAINS": "Message Contains",
+  "MESSAGE_CONTAINS": "Сообщение содержит",
       "EMAIL": "Email",
-      "INBOX": "Электронная почта",
-      "CONVERSATION_LANGUAGE": "Язык сообщения",
+  "INBOX": "Ящик",
+  "CONVERSATION_LANGUAGE": "Язык беседы",
       "PHONE_NUMBER": "Номер телефона",
       "STATUS": "Статус",
       "BROWSER_LANGUAGE": "Язык браузера",
-      "MAIL_SUBJECT": "Email Subject",
+  "MAIL_SUBJECT": "Тема письма",
       "COUNTRY_NAME": "Страна",
-      "REFERER_LINK": "Referrer Link",
-      "ASSIGNEE_NAME": "Назначено",
+  "REFERER_LINK": "Ссылка-реферер",
+  "ASSIGNEE_NAME": "Исполнитель",
       "TEAM_NAME": "Команда",
       "PRIORITY": "Приоритет"
     }

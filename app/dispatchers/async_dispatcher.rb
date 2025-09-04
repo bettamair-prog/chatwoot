@@ -4,7 +4,9 @@ class AsyncDispatcher < BaseDispatcher
   end
 
   def publish_event(event_name, timestamp, data)
+    Rails.logger.info "AsyncDispatcher: Publishing event #{event_name}"
     event_object = Events::Base.new(event_name, timestamp, data)
+    Rails.logger.info "AsyncDispatcher: Event method_name is #{event_object.method_name}"
     publish(event_object.method_name, event_object)
   end
 

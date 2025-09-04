@@ -207,6 +207,7 @@ class Inbox < ApplicationRecord
   def dispatch_create_event
     return if ENV['ENABLE_INBOX_EVENTS'].blank?
 
+    Rails.logger.info "Dispatching inbox created event for inbox #{id}"
     Rails.configuration.dispatcher.dispatch(INBOX_CREATED, Time.zone.now, inbox: self)
   end
 

@@ -568,6 +568,22 @@ export const AUTOMATIONS = {
       },
     ],
   },
+  inbox_created: {
+    conditions: [
+      {
+        key: 'inbox_id',
+        name: 'INBOX',
+        inputType: 'multi_select',
+        filterOperators: OPERATOR_TYPES_1,
+      },
+    ],
+    actions: [
+      {
+        key: 'assign_inbox_member',
+        name: 'ASSIGN_INBOX_MEMBER',
+      },
+    ],
+  },
 };
 
 export const AUTOMATION_RULE_EVENTS = [
@@ -590,6 +606,10 @@ export const AUTOMATION_RULE_EVENTS = [
   {
     key: 'conversation_opened',
     value: 'CONVERSATION_OPENED',
+  },
+  {
+    key: 'inbox_created',
+    value: 'INBOX_CREATED',
   },
 ];
 
@@ -672,6 +692,16 @@ export const AUTOMATION_ACTION_TYPES = [
   {
     key: 'add_sla',
     label: 'ADD_SLA',
+    inputType: 'search_select',
+  },
+  {
+    key: 'assign_inbox',
+    label: 'ASSIGN_INBOX',
+    inputType: 'search_select',
+  },
+  {
+    key: 'assign_inbox_member',
+    label: 'ASSIGN_INBOX_MEMBER',
     inputType: 'search_select',
   },
 ];

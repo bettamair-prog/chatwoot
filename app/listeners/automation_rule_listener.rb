@@ -34,6 +34,24 @@ class AutomationRuleListener < BaseListener
     end
   end
 
+  def inbox_created(event)
+    Rails.logger.info "AutomationRuleListener: inbox_created event received for inbox #{event.data[:inbox]&.id}"
+    inbox = event.data[:inbox]
+    account = inbox.account
+
+    return unless rule_present?('inbox_created', account)
+
+    Rails.logger.info "AutomationRuleListener: Found inbox_created rules for account #{account.id}"
+    rules = current_account_rules('inbox_created', account)
+
+    rules.each do |rule|
+      Rails.logger.info "AutomationRuleListener: Processing rule #{rule.id}"
+      conditions_match = ::AutomationRules::ConditionsFilterService.new(rule, nil, { inbox: inbox }).perform
+      Rails.logger.info "AutomationRuleListener: Conditions match: #{conditions_match}"
+      ::AutomationRules::InboxActionService.new(rule, account, inbox).perform if conditions_match.present?
+    end
+  end
+
   private
 
   def process_conversation_event(event, event_name)

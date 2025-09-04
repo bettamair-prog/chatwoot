@@ -314,6 +314,49 @@ describe('generateAutomationPayload', () => {
       expectedPayload
     );
   });
+
+  it('keeps inbox_id condition with any value', () => {
+    const testPayload = {
+      name: 'Test',
+      description: 'This is a test',
+      event_name: 'message_created',
+      conditions: [
+        {
+          attribute_key: 'inbox_id',
+          filter_operator: 'equal_to',
+          values: [{ id: 'any', name: 'Any' }],
+          query_operator: null,
+        },
+      ],
+      actions: [
+        {
+          action_name: 'assign_agent',
+          action_params: [],
+        },
+      ],
+    };
+    const expectedPayload = {
+      name: 'Test',
+      description: 'This is a test',
+      event_name: 'message_created',
+      conditions: [
+        {
+          attribute_key: 'inbox_id',
+          filter_operator: 'equal_to',
+          values: ['any'],
+        },
+      ],
+      actions: [
+        {
+          action_name: 'assign_agent',
+          action_params: [],
+        },
+      ],
+    };
+    expect(helpers.generateAutomationPayload(testPayload)).toEqual(
+      expectedPayload
+    );
+  });
 });
 
 describe('isCustomAttribute', () => {

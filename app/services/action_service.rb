@@ -70,6 +70,12 @@ class ActionService
     @conversation.update!(team_id: nil)
   end
 
+  def assign_inbox(inbox_ids = [])
+    return unless inbox_ids[0].present? && inbox_belongs_to_account?(inbox_ids)
+
+    @conversation.update!(inbox_id: inbox_ids[0])
+  end
+
   def send_email_transcript(emails)
     emails = emails[0].gsub(/\s+/, '').split(',')
 
@@ -90,6 +96,10 @@ class ActionService
 
   def team_belongs_to_account?(team_ids)
     @account.team_ids.include?(team_ids[0])
+  end
+
+  def inbox_belongs_to_account?(inbox_ids)
+    @account.inbox_ids.include?(inbox_ids[0])
   end
 
   def conversation_a_tweet?

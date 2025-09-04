@@ -97,7 +97,7 @@ export default function useAutomationValues() {
    * @returns {Array} An array of condition dropdown values.
    */
   const getConditionDropdownValues = type => {
-    const options = getConditionOptions({
+    return getConditionOptions({
       agents: agents.value,
       booleanFilterOptions: booleanFilterOptions.value,
       campaigns: campaigns.value,
@@ -112,13 +112,6 @@ export default function useAutomationValues() {
       countries,
       type,
     });
-    if (type === 'inbox_id') {
-      return [
-        { id: 'any', name: t('CHAT_LIST.FILTER_ALL') },
-        ...(options || []),
-      ];
-    }
-    return options;
   };
 
   /**
@@ -132,6 +125,7 @@ export default function useAutomationValues() {
       labels: labels.value,
       teams: teams.value,
       slaPolicies: slaPolicies.value,
+      inboxes: inboxes.value,
       languages,
       type,
       addNoneToListFn: addNoneToList,

@@ -8,7 +8,8 @@ class AutomationRules::ConditionsFilterService < FilterService
     # assign rule, conversation and account to instance variables
     @rule = rule
     @conversation = conversation
-    @account = conversation.account
+    @inbox = options[:inbox]
+    @account = (@conversation&.account || @inbox&.account)
 
     # setup filters from json file
     file = File.read('./lib/filters/filter_keys.yml')
@@ -25,6 +26,11 @@ class AutomationRules::ConditionsFilterService < FilterService
   def perform
     return false unless rule_valid?
 
+    # For inbox_created events, handle conditions differently
+    if @inbox.present?
+      return check_inbox_conditions
+    end
+
     @attribute_changed_query_filter = []
 
     @rule.conditions.each_with_index do |query_hash, current_index|
@@ -39,8 +45,29 @@ class AutomationRules::ConditionsFilterService < FilterService
     records.any?
   rescue StandardError => e
     Rails.logger.error "Error in AutomationRules::ConditionsFilterService: #{e.message}"
-    Rails.logger.info "AutomationRules::ConditionsFilterService failed while processing rule #{@rule.id} for conversation #{@conversation.id}"
+    Rails.logger.info "AutomationRules::ConditionsFilterService failed while processing rule #{@rule.id} for conversation #{@conversation&.id}"
     false
+  end
+
+  def check_inbox_conditions
+    Rails.logger.info "Checking inbox conditions for rule #{@rule.id}, inbox #{@inbox.id}"
+    @rule.conditions.each do |condition|
+      Rails.logger.info "Checking condition: #{condition['attribute_key']} #{condition['filter_operator']} #{condition['values']}"
+      next if condition['filter_operator'] == 'attribute_changed'
+
+      # For now, only handle inbox_id conditions
+      if condition['attribute_key'] == 'inbox_id'
+        values = condition['values']
+        Rails.logger.info "Inbox condition values: #{values}, inbox id: #{@inbox.id}"
+        return false unless values.include?('any') || values.include?(@inbox.id.to_s)
+      else
+        # For other conditions, we don't support them for inbox_created yet
+        Rails.logger.info "Unsupported condition type: #{condition['attribute_key']}"
+        return false
+      end
+    end
+    Rails.logger.info "All inbox conditions passed"
+    true
   end
 
   def rule_valid?
@@ -61,6 +88,17 @@ class AutomationRules::ConditionsFilterService < FilterService
   end
 
   def apply_filter(query_hash, current_index)
+    # Skip inbox_id condition if it includes 'any' to match all inboxes
+    if query_hash['attribute_key'] == 'inbox_id' && query_hash['values'].include?('any')
+      return
+    end
+
+    # Special handling for inbox_id when we have an inbox (for inbox_created event)
+    if query_hash['attribute_key'] == 'inbox_id' && @inbox.present?
+      return unless query_hash['values'].include?(@inbox.id.to_s)
+      return
+    end
+
     conversation_filter = @conversation_filters[query_hash['attribute_key']]
     contact_filter = @contact_filters[query_hash['attribute_key']]
     message_filter = @message_filters[query_hash['attribute_key']]

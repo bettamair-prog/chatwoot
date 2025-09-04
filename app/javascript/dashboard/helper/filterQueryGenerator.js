@@ -22,19 +22,7 @@ const generateValues = item => {
 const generatePayload = data => {
   // Make a copy of data to avoid vue data reactivity issues
   const filters = JSON.parse(JSON.stringify(data));
-  // If inbox_id is set to special 'any', drop that condition
-  const normalized = filters.filter(item => {
-    if (item.attribute_key === 'inbox_id') {
-      const vals = Array.isArray(item.values)
-        ? item.values
-        : item.values
-        ? [item.values]
-        : [];
-      return !vals.includes('any');
-    }
-    return true;
-  });
-  let payload = normalized.map(item => {
+  let payload = filters.map(item => {
     // If item key is content, we will split it using comma and return as array
     // FIX ME: Make this generic option instead of using the key directly here
     item.values = generateValues(item);
@@ -44,9 +32,7 @@ const generatePayload = data => {
   // For every query added, the query_operator is set default to and so the
   // last query will have an extra query_operator, this would break the api.
   // Setting this to null for all query payload
-  if (payload.length) {
-    payload[payload.length - 1].query_operator = undefined;
-  }
+  payload[payload.length - 1].query_operator = undefined;
   return { payload };
 };
 
