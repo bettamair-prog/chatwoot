@@ -119,12 +119,16 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
   def conversation_messages(in_array_format: false)
     messages = init_messages_body(in_array_format)
 
-    add_messages_until_token_limit(conversation, messages, in_array_format)
+    if contact_has_multiple_conversations?
+      add_messages_until_token_limit_from_merged(conversation, messages, in_array_format)
+    else
+      add_messages_until_token_limit(conversation, messages, in_array_format)
+    end
   end
 
-  def add_messages_until_token_limit(conversation, messages, in_array_format, start_from = 0)
+  def add_messages_until_token_limit_from_merged(conversation, messages, in_array_format, start_from = 0)
     character_count = start_from
-    conversation.messages.where(message_type: [:incoming, :outgoing]).where(private: false).reorder('id desc').each do |message|
+    conversation.merged_messages_chronological.where(message_type: [:incoming, :outgoing]).where(private: false).reorder('messages.id desc').each do |message|
       character_count, message_added = add_message_if_within_limit(character_count, message, messages, in_array_format)
       break unless message_added
     end
@@ -163,9 +167,21 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
     { role: role, content: message.content }
   end
 
-  def format_message_in_string(message)
-    sender_type = message.incoming? ? 'SELLER' : 'BUYER'
-    "#{sender_type} #{message.sender&.name}: #{message.content}\n"
+  def contact_has_multiple_inboxes?
+    return false unless conversation&.contact_id && conversation&.account_id
+    contact = conversation.contact
+    return false unless contact
+    # Count only contact_inboxes that belong to the same account (through inbox.account_id)
+    inbox_ids = contact.contact_inboxes.joins(:inbox).where(inboxes: { account_id: conversation.account_id }).pluck(:inbox_id).uniq
+    inbox_ids.length > 1
+  end
+
+  def contact_has_multiple_conversations?
+    return false unless conversation&.contact_id && conversation&.account_id
+    contact = conversation.contact
+    return false unless contact
+    # Count conversations for this contact in the same account
+    Conversation.where(contact_id: contact.id, account_id: conversation.account_id).count > 1
   end
 
   def summarize_body
@@ -177,9 +193,8 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
       model: selected_model,
       messages: [
         { role: 'system',
-          content: system_prompt },
-        { role: 'user', content: conversation_messages }
-      ]
+          content: system_prompt }
+      ].concat(conversation_messages(in_array_format: true))
     }.to_json
   end
 
