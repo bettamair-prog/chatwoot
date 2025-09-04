@@ -359,6 +359,11 @@ const contextMenuEnabledOptions = computed(() => {
 });
 
 const shouldRenderMessage = computed(() => {
+  // Do not render messages that are marked as deleted
+  if (props.contentAttributes?.deleted) {
+    return false;
+  }
+
   const hasAttachments = !!(props.attachments && props.attachments.length > 0);
   const isEmailContentType = props.contentType === CONTENT_TYPES.INCOMING_EMAIL;
   const isUnsupported = props.contentAttributes?.isUnsupported;

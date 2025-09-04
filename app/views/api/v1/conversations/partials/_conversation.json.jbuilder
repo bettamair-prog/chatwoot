@@ -47,10 +47,10 @@ end
 json.id conversation.display_id
 # Для объединенных разговоров показываем последнее сообщение из всех разговоров
 if conversation.respond_to?(:is_merged) && conversation.is_merged
-  all_messages = conversation.messages.select { |msg| msg.account_id == conversation.account_id }
+  all_messages = conversation.merged_messages_chronological
   if all_messages.any?
     # Берем последнее сообщение по времени создания
-    last_message = all_messages.max_by(&:created_at)
+    last_message = all_messages.last
     json.messages [last_message.try(:push_event_data)]
   else
     json.messages []
@@ -94,8 +94,8 @@ end
 # Для объединенных разговоров обрабатываем массив сообщений
 if conversation.respond_to?(:is_merged) && conversation.is_merged
   # Для объединенных разговоров messages - это массив
-  non_activity_messages = conversation.messages.select { |msg| msg.account_id == conversation.account_id && !msg.activity? }
-  json.last_non_activity_message non_activity_messages.first&.push_event_data
+  non_activity_messages = conversation.merged_messages_chronological.where.not(message_type: :activity)
+  json.last_non_activity_message non_activity_messages.last&.push_event_data
 else
   json.last_non_activity_message conversation.messages.where(account_id: conversation.account_id).non_activity_messages.first.try(:push_event_data)
 end

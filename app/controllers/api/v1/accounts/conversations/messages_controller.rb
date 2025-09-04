@@ -40,7 +40,9 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
   def destroy
     ActiveRecord::Base.transaction do
-      message.update!(content: I18n.t('conversations.messages.deleted'), content_type: :text, content_attributes: { deleted: true })
+  # Do not replace original content with a placeholder. Just mark as deleted and remove attachments.
+  merged_attrs = (message.content_attributes.is_a?(Hash) ? message.content_attributes : {}).merge('deleted' => true)
+  message.update!(content_attributes: merged_attrs)
       message.attachments.destroy_all
     end
   end

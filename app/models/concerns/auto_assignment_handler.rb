@@ -21,6 +21,12 @@ module AutoAssignmentHandler
     return false unless inbox.enable_auto_assignment?
 
     # run only if assignee is blank or doesn't have access to inbox
+    return false if assigned_by_contact_mapping?
+
     assignee.blank? || inbox.members.exclude?(assignee)
+  end
+
+  def assigned_by_contact_mapping?
+    additional_attributes.is_a?(Hash) && additional_attributes['assigned_by_contact_mapping'] == true
   end
 end

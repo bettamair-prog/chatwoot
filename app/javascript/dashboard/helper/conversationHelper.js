@@ -50,12 +50,15 @@ export const getLastMessage = m => {
   const lastMessageIncludingActivity = m.messages[m.messages.length - 1];
 
   const nonActivityMessages = m.messages.filter(
-    message => message.message_type !== 2
+    message => message.message_type !== 2 && !(message.content_attributes && message.content_attributes.deleted)
   );
   const lastNonActivityMessageInStore =
     nonActivityMessages[nonActivityMessages.length - 1];
 
-  const lastNonActivityMessageFromAPI = m.last_non_activity_message;
+  const lastNonActivityMessageFromAPI = m.last_non_activity_message &&
+    !(m.last_non_activity_message.content_attributes && m.last_non_activity_message.content_attributes.deleted)
+    ? m.last_non_activity_message
+    : null;
 
   // If API value and store value for last non activity message
   // is empty, then return the last activity message

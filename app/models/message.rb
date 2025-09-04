@@ -130,6 +130,8 @@ class Message < ApplicationRecord
   has_many :notifications, as: :primary_actor, dependent: :destroy_async
 
   after_create_commit :execute_after_create_commit_callbacks
+  after_create_commit :ensure_contact_based_assignment_for_new_incoming
+  after_create_commit :enqueue_contact_based_assignment_for_unassigned
 
   after_update_commit :dispatch_update_event
 
@@ -330,6 +332,32 @@ class Message < ApplicationRecord
     schedule_auto_translation
   end
 
+  # If a new incoming message created an unassigned conversation (or conversation remained unassigned),
+  # try assigning it to the last agent who handled this contact (contact-agent mapping across inboxes).
+  def ensure_contact_based_assignment_for_new_incoming
+    return unless incoming?
+    return unless conversation.present?
+    return unless conversation.assignee_id.blank?
+
+    begin
+      Rails.logger.info("[Message] ensure_contact_based_assignment_for_new_incoming convo=#{conversation.id} contact=#{conversation.contact_id}")
+      original_assignee = conversation.assignee_id
+      AutoAssignment::ContactBasedAgentAssignmentService.new(conversation: conversation).perform
+      if conversation.assignee_id.present? && conversation.assignee_id != original_assignee
+        conversation.save!
+        Rails.logger.info("[Message] contact-based assignment applied assignee_id=#{conversation.assignee_id} convo=#{conversation.id}")
+      end
+    rescue => e
+      Rails.logger.error("[Message] ensure_contact_based_assignment_for_new_incoming error: #{e.class}: #{e.message}")
+    end
+  end
+
+  def enqueue_contact_based_assignment_for_unassigned
+    return unless incoming?
+    return unless conversation.assignee_id.blank?
+    AutoAssignment::ContactBasedAssignmentJob.perform_later(conversation.id)
+  end
+
   def update_contact_activity
     sender.update(last_activity_at: DateTime.now) if sender.is_a?(Contact)
   end
@@ -361,7 +389,7 @@ class Message < ApplicationRecord
       return
     end
     @_create_events_dispatched = true
-    Rails.logger.info("[Message] dispatch_create_events firing MESSAGE_CREATED for message #{id} echo_id=#{echo_id}")
+  Rails.logger.info("[Message] dispatch_create_events firing MESSAGE_CREATED for message #{id} echo_id=#{echo_id}")
     Rails.configuration.dispatcher.dispatch(MESSAGE_CREATED, Time.zone.now, message: self, performed_by: Current.executed_by)
 
     if valid_first_reply?
