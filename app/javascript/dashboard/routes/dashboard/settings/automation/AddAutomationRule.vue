@@ -48,7 +48,7 @@ export default {
       default: () => {},
     },
   },
-  emits: ['saveAutomation'],
+  emits: ['save-automation'],
   setup() {
     const {
       automation,
@@ -139,11 +139,11 @@ export default {
     isFeatureEnabled(flag) {
       return this.isFeatureEnabledonAccount(this.accountId, flag);
     },
-    emitSaveAutomation() {
+  emitSaveAutomation() {
       this.errors = validateAutomation(this.automation);
       if (Object.keys(this.errors).length === 0) {
         const automation = generateAutomationPayload(this.automation);
-        this.$emit('saveAutomation', automation, this.mode);
+    this.$emit('save-automation', automation, this.mode);
       }
     },
     getTranslatedAttributes(type, event) {

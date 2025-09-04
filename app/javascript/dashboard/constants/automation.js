@@ -75,3 +75,6 @@ export const PRIORITY_CONDITION_VALUES = [
     i18nKey: 'URGENT',
   },
 ];
+
+// Optional i18n helper export (not directly used here, but kept for reference)
+export const ANY_OPTION = { id: 'any', name: 'Any', i18nKey: 'ANY' };

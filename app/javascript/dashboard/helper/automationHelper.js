@@ -142,7 +142,11 @@ export const getConditionOptions = ({
     status: statusFilterOptions,
     assignee_id: agents,
     contact: contacts,
-    inbox_id: inboxes,
+    // Add an explicit "Any" option for inbox selector
+    inbox_id: [
+      { id: 'any', name: 'Any' },
+      ...(inboxes || []),
+    ],
     team_id: teams,
     campaigns: generateConditionOptions(campaigns),
     browser_language: languages,
@@ -200,7 +204,17 @@ export const getStandardAttributeInputType = (automationTypes, event, key) => {
 export const generateAutomationPayload = payload => {
   const automation = JSON.parse(JSON.stringify(payload));
   automation.conditions[automation.conditions.length - 1].query_operator = null;
-  automation.conditions = filterQueryGenerator(automation.conditions).payload;
+  // If user selected inbox_id = 'any', drop that condition so it matches all inboxes
+  const normalizedConditions = automation.conditions.filter(c => {
+    if (c.attribute_key === 'inbox_id') {
+      const v = Array.isArray(c.values)
+        ? c.values.map(x => (x?.id ?? x))
+        : c.values?.id ?? c.values;
+      return !(v === 'any' || (Array.isArray(v) && v.includes('any')));
+    }
+    return true;
+  });
+  automation.conditions = filterQueryGenerator(normalizedConditions).payload;
   automation.actions = actionQueryGenerator(automation.actions);
   return automation;
 };
