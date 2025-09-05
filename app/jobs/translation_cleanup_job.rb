@@ -7,11 +7,10 @@ class TranslationCleanupJob < ApplicationJob
     # Clear translation failures older than 1 hour to allow retry (was 24 hours)
     cutoff_time = 1.hour.ago
     
-    messages_to_cleanup = Message.where(
-      "content_attributes ? 'translation_failed' AND 
-       (content_attributes->'translation_failed'->>'failed_at')::timestamp < ?",
-      cutoff_time
-    )
+    # Use separate where clauses to avoid bind arity mismatch and leverage jsonb_exists
+    messages_to_cleanup = Message
+      .where("jsonb_exists(content_attributes, 'translation_failed')")
+      .where("(content_attributes->'translation_failed'->>'failed_at')::timestamp < ?", cutoff_time)
     
     count = 0
     messages_to_cleanup.find_each do |message|

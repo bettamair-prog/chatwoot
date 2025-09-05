@@ -1,6 +1,4 @@
 class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
-  AGENT_INSTRUCTION = 'You are a helpful support agent.'.freeze
-  LANGUAGE_INSTRUCTION = 'Ensure that the reply should be in user language.'.freeze
   def reply_suggestion_message
     make_api_call(reply_suggestion_body)
   end
@@ -10,45 +8,53 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
   end
 
   def rephrase_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please rephrase the following response. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('rephrase')
+  return { error: 'OpenAI prompt rephrase is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def fix_spelling_grammar_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please fix the spelling and grammar of the following response. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('fix_spelling_grammar')
+  return { error: 'OpenAI prompt fix_spelling_grammar is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def shorten_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please shorten the following response. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('shorten')
+  return { error: 'OpenAI prompt shorten is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def expand_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please expand the following response. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('expand')
+  return { error: 'OpenAI prompt expand is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def make_friendly_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please make the following response more friendly. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('make_friendly')
+  return { error: 'OpenAI prompt make_friendly is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def make_formal_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please make the following response more formal. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('make_formal')
+  return { error: 'OpenAI prompt make_formal is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def simplify_message
-    make_api_call(build_api_call_body("#{AGENT_INSTRUCTION} Please simplify the following response. " \
-                                      "#{LANGUAGE_INSTRUCTION}"))
+  system_prompt = prompt_from_settings('simplify')
+  return { error: 'OpenAI prompt simplify is not configured' } if system_prompt.blank?
+  make_api_call(build_api_call_body(system_prompt))
   end
 
   def ai_direct_message
     contact_attributes = format_contact_attributes
     instruction = event.dig('data', 'content').to_s
 
-    system_prompt = prompt_from_file('ai_direct', enterprise: false)
+  system_prompt = prompt_from_settings('ai_direct')
+  return { error: 'OpenAI prompt ai_direct is not configured' } if system_prompt.blank?
     # Inject both contact attributes and the controller-provided instruction as {{developer_instruction}}
     system_prompt = inject_contact_attributes(
       system_prompt,
@@ -67,7 +73,8 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
 
   def reply_suggestion_body
     contact_attributes = format_contact_attributes
-    system_prompt = prompt_from_file('reply', enterprise: false)
+  system_prompt = prompt_from_settings('reply')
+  return { error: 'OpenAI prompt reply is not configured' } if system_prompt.blank?
     system_prompt = inject_contact_attributes(system_prompt, contact_attributes)
     
     {
@@ -81,7 +88,8 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
 
   def summarize_body
     contact_attributes = format_contact_attributes
-    system_prompt = prompt_from_file('summary', enterprise: false)
+  system_prompt = prompt_from_settings('summary')
+  return { error: 'OpenAI prompt summary is not configured' } if system_prompt.blank?
     system_prompt = inject_contact_attributes(system_prompt, contact_attributes)
     
     {
@@ -95,15 +103,8 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
 
   private
 
-  def prompt_from_file(file_name, enterprise: false)
-    # First check if custom prompts exist in hook settings
-    if @hook&.settings&.dig('prompts', file_name).present?
-      return @hook.settings['prompts'][file_name]
-    end
-
-    # Fall back to file-based prompts
-    path = enterprise ? 'enterprise/lib/enterprise/integrations/openai_prompts' : 'lib/integrations/openai/openai_prompts'
-    Rails.root.join(path, "#{file_name}.txt").read
+  def prompt_from_settings(key)
+    @hook&.settings&.dig('prompts', key)
   end
 
   def build_api_call_body(system_content, user_content = event['data']['content'])
@@ -186,7 +187,8 @@ class Integrations::Openai::ProcessorService < Integrations::OpenaiBaseService
 
   def summarize_body
     contact_attributes = format_contact_attributes
-    system_prompt = prompt_from_file('summary', enterprise: false)
+  system_prompt = prompt_from_settings('summary')
+  return { error: 'OpenAI prompt summary is not configured' } if system_prompt.blank?
     system_prompt = inject_contact_attributes(system_prompt, contact_attributes)
     
     {

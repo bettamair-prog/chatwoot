@@ -75,7 +75,9 @@ class MessageFinder
         all_contact_messages.reorder('messages.created_at asc').where('messages.id > ?', @params[:after].to_i).limit(100)
       else
         Rails.logger.info "[MessageFinder] Using default query (last 20 messages)"
-        all_contact_messages.reorder('messages.created_at desc').limit(20).reverse
+        # Fetch a larger window by default for merged conversations to reduce
+        # the chance of missing relevant backdated messages on initial load.
+        all_contact_messages.reorder('messages.created_at desc').limit(50).reverse
       end
       
       Rails.logger.info "[MessageFinder] Returning #{result.count} merged messages"

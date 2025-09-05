@@ -204,6 +204,25 @@ export const mutations = {
     });
     if (!chat) return;
 
+    // Helper to get comparable timestamp in ms from various shapes
+    const getMessageTime = m => {
+      const t = m?.created_at ?? m?.createdAt ?? 0;
+      if (!t) return 0;
+      if (typeof t === 'number') {
+        // Handle epoch seconds vs ms
+        return t > 1e12 ? t : t * 1000;
+      }
+      const ms = new Date(t).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
+    const sortMessagesChronologically = () => {
+      // Stable sort by created_at ascending
+      chat.messages = [...chat.messages].sort((a, b) => {
+        return getMessageTime(a) - getMessageTime(b);
+      });
+    };
+
     const pendingMessageIndex = findPendingMessageIndex(chat, message);
     if (pendingMessageIndex !== -1) {
       const existing = chat.messages[pendingMessageIndex] || {};
@@ -230,11 +249,15 @@ export const mutations = {
         ...message,
         status: finalStatus,
       };
+      // Keep messages in chronological order after replacement
+      sortMessagesChronologically();
     } else {
       chat.messages.push(message);
       chat.timestamp = message.created_at;
       const { conversation: { unread_count: unreadCount = 0 } = {} } = message;
       chat.unread_count = unreadCount;
+      // Keep messages in chronological order after insertion
+      sortMessagesChronologically();
       if (selectedChatId === conversationId) {
         emitter.emit(BUS_EVENTS.FETCH_LABEL_SUGGESTIONS);
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);

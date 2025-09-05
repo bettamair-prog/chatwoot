@@ -142,6 +142,20 @@ watch(() => currentChat.value?.id, () => {
   }
 });
 
+// Also watch for preferred inbox changes in merged conversations to keep the toggle in sync
+watch(() => currentChat.value?.preferred_inbox_id, () => {
+  if (currentChat.value?.id) {
+    showRussianLocal.value = conversationAutoTranslateStatus.value;
+  }
+});
+
+// Also watch for preferred inbox changes in merged conversations so the toggle stays in sync
+watch(() => currentChat.value?.preferred_inbox_id, () => {
+  if (currentChat.value?.id) {
+    showRussianLocal.value = conversationAutoTranslateStatus.value;
+  }
+});
+
 const onToggleRussian = async val => {
   showRussianLocal.value = val;
   

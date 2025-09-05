@@ -76,29 +76,10 @@ const loadExistingPrompts = () => {
     aiDirectPrompt.value = prompts.ai_direct || '';
     replyPrompt.value = prompts.reply || '';
     summaryPrompt.value = prompts.summary || '';
-  } else {
-    // Load from default prompt files if no custom prompts exist
-    loadDefaultPrompts();
   }
 };
 
-// Load default prompts from files
-const loadDefaultPrompts = async () => {
-  try {
-    const response = await integrationAPI.getOpenAIPrompts();
-    const defaultPrompts = response.data.prompts;
-    
-    aiDirectPrompt.value = defaultPrompts.ai_direct || '';
-    replyPrompt.value = defaultPrompts.reply || '';
-    summaryPrompt.value = defaultPrompts.summary || '';
-  } catch (error) {
-    console.error('Error loading default prompts:', error);
-    // Fallback to empty strings if API fails
-    aiDirectPrompt.value = '';
-    replyPrompt.value = '';
-    summaryPrompt.value = '';
-  }
-};
+// No default file-based prompts; rely solely on DB-stored prompts in hook settings.
 
 const validatePrompts = () => {
   let isValid = true;

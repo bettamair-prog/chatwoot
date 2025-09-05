@@ -48,11 +48,13 @@ module Enterprise::Integrations::OpenaiProcessorService
   end
 
   def summarize_body
+    system_prompt = prompt_from_settings('summary')
+    return { error: 'OpenAI prompt summary is not configured' } if system_prompt.blank?
+
     {
       model: selected_model,
       messages: [
-        { role: 'system',
-          content: prompt_from_file('summary', enterprise: true) },
+        { role: 'system', content: system_prompt },
         { role: 'user', content: conversation_messages }
       ]
     }.to_json
@@ -64,13 +66,13 @@ module Enterprise::Integrations::OpenaiProcessorService
     content = labels_with_messages
     return value_from_cache if content.blank?
 
+    system_prompt = prompt_from_settings('label_suggestion')
+    return { error: 'OpenAI prompt label_suggestion is not configured' } if system_prompt.blank?
+
     {
       model: selected_model,
       messages: [
-        {
-          role: 'system',
-          content: prompt_from_file('label_suggestion', enterprise: true)
-        },
+        { role: 'system', content: system_prompt },
         { role: 'user', content: content }
       ]
     }.to_json
